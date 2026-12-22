@@ -28,3 +28,7 @@ go build -o streamkit.exe .
 - `go vet ./...` запускает статический анализ.
 
 В `main.go` находятся HTTP-маршруты и рассылка событий через Server-Sent Events. Панель в `web/index.html` отправляет тест через `POST /demo`. Оверлей в `web/chat.html` слушает `GET /events`. Для демо не нужны аккаунт Twitch, ключи или внешние сервисы.
+
+## Лицензия
+
+StreamKit распространяется по [GNU Affero General Public License версии 3](LICENSE) (`AGPL-3.0-only`). Сторонние библиотеки сохраняют свои лицензии.
