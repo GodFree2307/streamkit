@@ -1,5 +1,5 @@
 *.exe
-/streamkit
+/open-stream-dashboard
 .env
 .env.*
 /data/

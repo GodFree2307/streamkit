@@ -2,14 +2,14 @@
 
 ## Project Structure
 
-StreamKit runs a local Go server for a browser dashboard and an OBS chat overlay. `main.go` embeds the `web/` directory, registers the HTTP routes, and broadcasts demo messages using Server-Sent Events. The dashboard in `web/index.html` sends `POST /demo`. The transparent overlay in `web/chat.html` subscribes to `GET /events`. Handler tests live in `main_test.go`.
+Open Stream Dashboard runs a local Go server for a browser dashboard and an OBS chat overlay. `main.go` embeds the `web/` directory, registers the HTTP routes, and broadcasts demo messages using Server-Sent Events. The dashboard in `web/index.html` sends `POST /demo`. The transparent overlay in `web/chat.html` subscribes to `GET /events`. Handler tests live in `main_test.go`.
 
 ## Build, Test, and Local Development
 
 Use Go 1.26 or later. Run these commands from the repository root.
 
 - `go run .` starts the dashboard at `http://127.0.0.1:8787/`. Restart after editing embedded files.
-- `go build -o streamkit.exe .` builds the executable on Windows.
+- `go build -o open-stream-dashboard.exe .` builds the executable on Windows.
 - `go test ./...` runs all tests.
 - `go vet ./...` checks for common Go mistakes.
 
