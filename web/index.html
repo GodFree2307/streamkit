@@ -18,6 +18,11 @@ header { margin-bottom: 36px; }
 h1 { margin: 8px 0 0; font-size: clamp(2.5rem, 8vw, 4rem); line-height: 1.1; letter-spacing: -.06em; }
 h2 { margin: 0 0 12px; font-size: 1.125rem; }
 section { margin-top: 16px; padding: clamp(16px, 4vw, 24px); background: #191820; border: 1px solid #30303a; border-radius: 16px; }
+a { color: #abf2d0; }
+summary { cursor: pointer; }
+li { margin: 8px 0; }
+code { overflow-wrap: anywhere; }
+details { margin-bottom: 18px; }
 p { margin: 0 0 16px; color: #c3becd; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 input, button { min-height: 44px; font: inherit; border: 1px solid #44414e; border-radius: 8px; }
@@ -42,6 +47,31 @@ iframe {
     <span class="wordmark">Open Stream Dashboard</span>
     <h1>Чат для OBS</h1>
   </header>
+  <section aria-labelledby="twitch-title">
+    <h2 id="twitch-title">Twitch</h2>
+    <p>Вход даёт доступ к чтению чата. Пока оверлей показывает только тестовые сообщения.</p>
+    <form id="twitch-login" method="post" action="/twitch/login" hidden>
+      <details id="help">
+        <summary>Первый вход · где взять Client ID?</summary>
+        <ol>
+          <li>Откройте <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоль Twitch</a> и войдите как стример. Если потребуется, включите двухфакторную аутентификацию.</li>
+          <li>Нажмите <b>Register Your Application</b>. Придумайте уникальное имя, например Open Stream Dashboard и ваш ник.</li>
+          <li>В <b>OAuth Redirect URLs</b> вставьте <code>http://localhost:8787/twitch/callback</code> и нажмите <b>Add</b>.</li>
+          <li>Выберите категорию <b>Application Integration</b> и тип <b>Public</b>. Нажмите <b>Create</b>, затем <b>Manage</b>.</li>
+          <li>Скопируйте <b>Client ID</b> в поле ниже. Секрет и пароль сюда вводить нельзя.</li>
+        </ol>
+      </details>
+      <label for="client-id">Client ID приложения Twitch</label>
+      <div class="row">
+        <input id="client-id" name="clientId" required pattern="[a-zA-Z0-9]{10,64}" maxlength="64" autocomplete="off" spellcheck="false">
+        <button type="submit">Войти через Twitch</button>
+      </div>
+    </form>
+    <form id="twitch-logout" method="post" action="/twitch/logout" hidden>
+      <button type="submit">Отключить Twitch</button>
+    </form>
+    <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
+  </section>
   <section>
     <h2><label for="overlay-url">URL оверлея</label></h2>
     <p>В OBS добавьте источник «Браузер» и вставьте этот адрес в поле URL.</p>
@@ -52,18 +82,65 @@ iframe {
     <p id="copy-status" class="status" role="status"></p>
   </section>
   <section>
+    <h2>Настройки чата</h2>
+    <form id="settings">
+      <label for="font-size">Размер шрифта (12–64 пикселя)</label>
+      <div class="row">
+        <input id="font-size" name="fontSize" type="number" min="12" max="64" step="1" value="20" required disabled>
+        <button type="submit" disabled>Сохранить</button>
+      </div>
+    </form>
+    <p id="settings-status" class="status" role="status"></p>
+  </section>
+  <section>
     <h2>Предпросмотр</h2>
     <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
     <button id="demo" type="button">Отправить тестовое сообщение</button>
     <p id="demo-status" class="status" role="status"></p>
   </section>
 </main>
+<script src="/twitch.js"></script>
 <script>
 const url = document.querySelector('#overlay-url')
 const copyStatus = document.querySelector('#copy-status')
 const demo = document.querySelector('#demo')
 const demoStatus = document.querySelector('#demo-status')
+const settings = document.querySelector('#settings')
+const fontSize = document.querySelector('#font-size')
+const settingsStatus = document.querySelector('#settings-status')
 url.value = new URL('/chat.html', location.href).href
+
+fetch('/settings').then(response => {
+  if (!response.ok) throw new Error(response.status)
+  return response.json()
+}).then(data => {
+  fontSize.value = data.fontSize
+}).catch(() => {
+  settingsStatus.textContent = 'Не удалось загрузить настройки.'
+}).finally(() => {
+  fontSize.disabled = false
+  settings.querySelector('button').disabled = false
+})
+
+settings.addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = settings.querySelector('button')
+  button.disabled = true
+  settingsStatus.textContent = ''
+  try {
+    const response = await fetch('/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fontSize: Number(fontSize.value) })
+    })
+    if (!response.ok) throw new Error(response.status)
+    settingsStatus.textContent = 'Настройки сохранены.'
+  } catch {
+    settingsStatus.textContent = 'Не удалось сохранить настройки.'
+  } finally {
+    button.disabled = false
+  }
+})
 
 document.querySelector('#copy').addEventListener('click', async () => {
   try {

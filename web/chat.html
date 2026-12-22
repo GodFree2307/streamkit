@@ -12,6 +12,27 @@ b { color:#abf2d0 }
 <script>
 const chat = document.querySelector('main')
 const events = new EventSource('/events')
+function applySettings(data) {
+  if (Number.isInteger(data.fontSize) && data.fontSize >= 12 && data.fontSize <= 64) {
+    document.body.style.fontSize = `${data.fontSize}px`
+  }
+}
+let revision = 0
+events.onopen = async () => {
+  const initial = ++revision
+  try {
+    const response = await fetch('/settings', { cache: 'no-store' })
+    if (!response.ok) throw new Error(response.status)
+    const data = await response.json()
+    if (initial === revision) applySettings(data)
+  } catch (error) {
+    console.error('Не удалось загрузить настройки чата', error)
+  }
+}
+events.addEventListener('settings', event => {
+  revision++
+  applySettings(JSON.parse(event.data))
+})
 events.onmessage = event => {
   const line = document.createElement('p')
   const author = document.createElement('b')
