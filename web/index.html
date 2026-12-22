@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamKit — чат для OBS</title>
+<style>
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: #101014;
+  color: #f2eff8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 880px; margin: auto; padding: clamp(24px, 7vw, 80px) 24px; }
+header { margin-bottom: 36px; }
+.wordmark { color: #abf2d0; font-weight: 700; }
+h1 { margin: 8px 0 0; font-size: clamp(2.5rem, 8vw, 4rem); line-height: 1.1; letter-spacing: -.06em; }
+h2 { margin: 0 0 12px; font-size: 1.125rem; }
+section { margin-top: 16px; padding: clamp(16px, 4vw, 24px); background: #191820; border: 1px solid #30303a; border-radius: 16px; }
+p { margin: 0 0 16px; color: #c3becd; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+input, button { min-height: 44px; font: inherit; border: 1px solid #44414e; border-radius: 8px; }
+input { flex: 1 1 230px; min-width: 0; padding: 8px 12px; background: #101014; color: inherit; }
+button { padding: 8px 16px; background: #abf2d0; color: #111914; font-weight: 650; cursor: pointer; }
+button:hover { background: #c4f8de; }
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 2px solid #c9a8ff; outline-offset: 3px; }
+iframe {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 42vw, 360px);
+  margin-bottom: 16px;
+  border: 1px solid #373341;
+  border-radius: 10px;
+  background: repeating-conic-gradient(#24222c 0% 25%, #1d1b24 0% 50%) 0 / 24px 24px;
+}
+.status { min-height: 1.5em; margin: 10px 0 0; font-size: .875rem; }
+</style>
+<main>
+  <header>
+    <span class="wordmark">StreamKit</span>
+    <h1>Чат для OBS</h1>
+  </header>
+  <section>
+    <h2><label for="overlay-url">URL оверлея</label></h2>
+    <p>В OBS добавьте источник «Браузер» и вставьте этот адрес в поле URL.</p>
+    <div class="row">
+      <input id="overlay-url" type="url" readonly>
+      <button id="copy" type="button">Скопировать URL</button>
+    </div>
+    <p id="copy-status" class="status" role="status"></p>
+  </section>
+  <section>
+    <h2>Предпросмотр</h2>
+    <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
+    <button id="demo" type="button">Отправить тестовое сообщение</button>
+    <p id="demo-status" class="status" role="status"></p>
+  </section>
+</main>
+<script>
+const url = document.querySelector('#overlay-url')
+const copyStatus = document.querySelector('#copy-status')
+const demo = document.querySelector('#demo')
+const demoStatus = document.querySelector('#demo-status')
+url.value = new URL('/chat.html', location.href).href
+
+document.querySelector('#copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(url.value)
+    copyStatus.textContent = 'URL скопирован.'
+  } catch {
+    url.focus()
+    url.select()
+    copyStatus.textContent = 'Скопируйте выделенный URL сочетанием Ctrl+C.'
+  }
+})
+
+demo.addEventListener('click', async () => {
+  demo.disabled = true
+  demoStatus.textContent = ''
+  try {
+    const response = await fetch('/demo', { method: 'POST' })
+    if (!response.ok) throw new Error(response.status)
+    demoStatus.textContent = 'Тестовое сообщение отправлено.'
+  } catch {
+    demoStatus.textContent = 'Не удалось отправить сообщение. Попробуйте ещё раз.'
+  } finally {
+    demo.disabled = false
+  }
+})
+</script>
+</html>
