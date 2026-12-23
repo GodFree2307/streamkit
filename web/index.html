@@ -25,8 +25,15 @@ code { overflow-wrap: anywhere; }
 details { margin-bottom: 18px; }
 p { margin: 0 0 16px; color: #c3becd; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
-input, button { min-height: 44px; font: inherit; border: 1px solid #44414e; border-radius: 8px; }
-input { flex: 1 1 230px; min-width: 0; padding: 8px 12px; background: #101014; color: inherit; }
+input, select, textarea, button { min-height: 44px; font: inherit; border: 1px solid #44414e; border-radius: 8px; }
+input, select, textarea { min-width: 0; padding: 8px 12px; background: #101014; color: inherit; }
+input { flex: 1 1 230px; }
+input[type="color"] { flex: 0 0 60px; padding: 4px; cursor: pointer; }
+select { flex: 0 1 160px; }
+textarea { width: 100%; resize: vertical; }
+.custom-demo { margin-top: 16px; }
+.custom-demo .row { margin-bottom: 10px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; font-size: .875rem; color: #c3becd; }
 button { padding: 8px 16px; background: #abf2d0; color: #111914; font-weight: 650; cursor: pointer; }
 button:hover { background: #c4f8de; }
 button:disabled { opacity: .65; cursor: wait; }
@@ -96,6 +103,25 @@ iframe {
     <h2>Предпросмотр</h2>
     <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
     <button id="demo" type="button">Отправить тестовое сообщение</button>
+    <details class="custom-demo">
+      <summary>Свой текст для проверки</summary>
+      <form id="custom-demo">
+        <div class="row">
+          <input id="demo-author" name="author" maxlength="40" placeholder="Demo" aria-label="Имя автора">
+          <input id="demo-color" name="color" type="color" value="#abf2d0" aria-label="Цвет ника">
+          <select id="demo-kind" name="kind" aria-label="Тип сообщения">
+            <option value="chat">Обычное</option>
+            <option value="action">Действие (/me)</option>
+            <option value="system">Системное</option>
+          </select>
+        </div>
+        <label class="field" for="demo-text">
+          Текст сообщения (поддерживаются переносы строк)
+          <textarea id="demo-text" name="text" rows="3" maxlength="500" placeholder="Привет, чат!"></textarea>
+        </label>
+        <button id="custom-demo-send" type="submit">Отправить свой тест</button>
+      </form>
+    </details>
     <p id="demo-status" class="status" role="status"></p>
   </section>
 </main>
@@ -164,6 +190,32 @@ demo.addEventListener('click', async () => {
     demoStatus.textContent = 'Не удалось отправить сообщение. Попробуйте ещё раз.'
   } finally {
     demo.disabled = false
+  }
+})
+
+const customDemo = document.querySelector('#custom-demo')
+const customDemoSend = document.querySelector('#custom-demo-send')
+customDemo.addEventListener('submit', async event => {
+  event.preventDefault()
+  customDemoSend.disabled = true
+  demoStatus.textContent = ''
+  try {
+    const response = await fetch('/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        author: document.querySelector('#demo-author').value,
+        color: document.querySelector('#demo-color').value,
+        kind: document.querySelector('#demo-kind').value,
+        text: document.querySelector('#demo-text').value
+      })
+    })
+    if (!response.ok) throw new Error(response.status)
+    demoStatus.textContent = 'Своё тестовое сообщение отправлено.'
+  } catch {
+    demoStatus.textContent = 'Не удалось отправить сообщение. Проверьте поля и попробуйте ещё раз.'
+  } finally {
+    customDemoSend.disabled = false
   }
 })
 </script>

@@ -43,12 +43,12 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `PRAGMA user_version` migration runner in `internal/storage`; no new Twitch scopes.
 - **Depends on:** Phase 0
 - **Deliverables:**
-  - [ ] Add an idempotent SQLite migration runner (`PRAGMA user_version`) in `internal/storage`.
-  - [ ] Expose read-only session access (`ClientID`, `UserID`, `Login`, valid OAuth token provider, session change callbacks) from `internal/twitch`.
-  - [ ] Upgrade `chat` SSE topic payload to structured JSON (`id`, `source`, `author`, `login`, `color`, `badges`, `text`, `emotes`, `replyTo`, `timestamp`, `kind`).
-  - [ ] Accept optional custom JSON payload (`author`, `color`, `text`, `kind`) in `POST /demo` with strict validation and length limits.
-  - [ ] Add periodic SSE keep-alive comment frames (`: ping`) in `main.go` to detect dead connections promptly.
-  - [ ] Fix `web/chat.html` pruning (`chat.firstElementChild.remove()`) and reconnect state resync; render structured JSON fields strictly via text nodes.
+  - [x] Add an idempotent SQLite migration runner (`PRAGMA user_version`) in `internal/storage`.
+  - [x] Expose read-only session access (`ClientID`, `UserID`, `Login`, valid OAuth token provider, session change callbacks) from `internal/twitch`.
+  - [x] Upgrade `chat` SSE topic payload to structured JSON (`id`, `source`, `author`, `login`, `color`, `badges`, `text`, `emotes`, `replyTo`, `timestamp`, `kind`).
+  - [x] Accept optional custom JSON payload (`author`, `color`, `text`, `kind`) in `POST /demo` with strict validation and length limits.
+  - [x] Add periodic SSE keep-alive comment frames (`: ping`) in `main.go` to detect dead connections promptly.
+  - [x] Fix `web/chat.html` pruning (`chat.firstElementChild.remove()`) and reconnect state resync; render structured JSON fields strictly via text nodes.
 - **Done when:** Custom demo messages (including multiline text and HTML/JS payloads) render safely as structured text in both the dashboard preview and `/chat.html`, SSE pings keep idle streams alive, and `go test ./... && go vet ./...` pass.
 
 ### 1.2 Live Twitch Chat Ingestion (EventSub WebSocket)
@@ -401,7 +401,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | ID | Sub-Stage | Packages | Overlay / UI | Twitch Scopes | Depends On | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Baseline Prototype | `events`, `storage`, `settings`, `chat`, `twitch` | `web/index.html`, `/chat.html`, `GET /events` | `user:read:chat` | — | Done |
-| 1.1 | Structured Chat Protocol & Core Upgrades | `twitch`, `storage`, `chat`, `main.go` | `/chat.html`, `POST /demo` | — | 0 | Planned |
+| 1.1 | Structured Chat Protocol & Core Upgrades | `twitch`, `storage`, `chat`, `main.go` | `/chat.html`, `POST /demo` | — | 0 | Done |
 | 1.2 | Live Twitch Chat Ingestion | `twitch`, `chat` | `GET /chat/status`, `/chat.html` | `user:read:chat` | 1.1 | Planned |
 | 1.3 | Chat History, Search & Bot Filtering | `chat`, `storage`, `settings` | Dashboard History tab, `/settings/bots` | — | 1.2 | Planned |
 | 1.4 | Multi-Screen Chat Overlays & Themes | `chat`, `themes`, `storage` | `/overlay/chat/<id>`, `/chat.html` | — | 1.1, 1.3 | Planned |
