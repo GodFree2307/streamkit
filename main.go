@@ -54,6 +54,7 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		defer unsubscribe()
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Accel-Buffering", "no")
 		controller := http.NewResponseController(w)
 		if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
 			return
@@ -91,9 +92,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 			}
 		}
 	})
-	twitch.Register(ctx, mux, db, address)
+	tw := twitch.Register(ctx, mux, db, address)
 	settings.Register(mux, db, bus)
 	chat.Register(mux, bus)
+	chat.RegisterLive(ctx, mux, bus, tw)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 		callback := r.Host == "localhost:8787" && r.URL.Path == twitch.Callback && r.Method == http.MethodGet

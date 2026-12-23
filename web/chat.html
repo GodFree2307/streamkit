@@ -37,6 +37,13 @@
   .kind-system .author {
     color: #c9a8ff;
   }
+  .reply {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.78em;
+    color: #c3becd;
+    white-space: pre-wrap;
+  }
 </style>
 <main aria-live="polite"></main>
 <script>
@@ -85,6 +92,39 @@
     }
   })
 
+  events.addEventListener('chat.delete', event => {
+    try {
+      const data = JSON.parse(event.data)
+      if (!data || typeof data !== 'object') return
+      const targetId = typeof data.messageId === 'string' && data.messageId ? data.messageId : ''
+      const targetLogin = typeof data.login === 'string' && data.login ? data.login.toLowerCase() : ''
+      if (!targetId && !targetLogin) return
+      for (const el of Array.from(chat.children)) {
+        if ((targetId && el.dataset.id === targetId) || (targetLogin && el.dataset.login === targetLogin)) {
+          el.remove()
+        }
+      }
+    } catch (error) {
+      console.error('Не удалось обработать удаление сообщения', error)
+    }
+  })
+
+  events.addEventListener('chat.clear', () => {
+    chat.replaceChildren()
+  })
+
+  events.addEventListener('chat.status', event => {
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'chat.status', data: event.data }, location.origin)
+    }
+  })
+
+  events.onerror = () => {
+    if (events.readyState === EventSource.CLOSED) {
+      console.error('Поток событий чата закрыт')
+    }
+  }
+
   events.onmessage = event => {
     const msg = parseMessage(event.data)
     const kind = validKinds.has(msg.kind) ? msg.kind : 'chat'
@@ -92,6 +132,17 @@
     line.className = `kind-${kind}`
     if (typeof msg.id === 'string' && msg.id) {
       line.dataset.id = msg.id
+    }
+    if (typeof msg.login === 'string' && msg.login) {
+      line.dataset.login = msg.login.toLowerCase()
+    }
+
+    if (msg.replyTo && typeof msg.replyTo === 'object' && typeof msg.replyTo.author === 'string' && msg.replyTo.author) {
+      const reply = document.createElement('span')
+      reply.className = 'reply'
+      const body = typeof msg.replyTo.text === 'string' ? msg.replyTo.text : ''
+      reply.textContent = body ? `↳ ${msg.replyTo.author}: ${body}` : `↳ ${msg.replyTo.author}`
+      line.append(reply)
     }
 
     const author = document.createElement('b')

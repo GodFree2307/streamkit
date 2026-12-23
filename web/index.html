@@ -56,7 +56,7 @@ iframe {
   </header>
   <section aria-labelledby="twitch-title">
     <h2 id="twitch-title">Twitch</h2>
-    <p>Вход даёт доступ к чтению чата. Пока оверлей показывает только тестовые сообщения.</p>
+    <p>Вход подключает живой чат вашего канала к оверлею. Для проверки без эфира используйте тестовое сообщение ниже.</p>
     <form id="twitch-login" method="post" action="/twitch/login" hidden>
       <details id="help">
         <summary>Первый вход · где взять Client ID?</summary>
@@ -78,6 +78,7 @@ iframe {
       <button type="submit">Отключить Twitch</button>
     </form>
     <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
+    <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
   </section>
   <section>
     <h2><label for="overlay-url">URL оверлея</label></h2>
@@ -216,6 +217,44 @@ customDemo.addEventListener('submit', async event => {
     demoStatus.textContent = 'Не удалось отправить сообщение. Проверьте поля и попробуйте ещё раз.'
   } finally {
     customDemoSend.disabled = false
+  }
+})
+
+const chatStatus = document.querySelector('#chat-status')
+function renderChatStatus(data) {
+  if (!data || typeof data !== 'object') return
+  const channel = typeof data.channel === 'string' && data.channel ? ` @${data.channel}` : ''
+  let text = 'Живой чат: отключён.'
+  if (data.state === 'connecting') {
+    text = `Живой чат: подключаемся к${channel}…`
+  } else if (data.state === 'connected') {
+    text = `Живой чат: подключён к${channel}.`
+  } else if (data.state === 'reconnecting') {
+    text = `Живой чат: переподключаемся к${channel}…`
+  }
+  const details = []
+  if (Number.isInteger(data.reconnectCount) && data.reconnectCount > 0) {
+    details.push(`переподключений: ${data.reconnectCount}`)
+  }
+  if (typeof data.lastError === 'string' && data.lastError) {
+    details.push(data.lastError)
+  }
+  chatStatus.textContent = details.length ? `${text} (${details.join('; ')})` : text
+}
+
+fetch('/chat/status', { cache: 'no-store' }).then(response => {
+  if (!response.ok) throw new Error(response.status)
+  return response.json()
+}).then(renderChatStatus).catch(() => {
+  chatStatus.textContent = 'Живой чат: не удалось получить статус.'
+})
+
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || !event.data || event.data.type !== 'chat.status') return
+  try {
+    renderChatStatus(JSON.parse(event.data.data))
+  } catch {
+    // Ignore malformed status event payloads.
   }
 })
 </script>

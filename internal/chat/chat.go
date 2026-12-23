@@ -61,6 +61,18 @@ type demoRequest struct {
 	Kind   string `json:"kind"`
 }
 
+type DeleteEvent struct {
+	MessageID string `json:"messageId,omitempty"`
+	Login     string `json:"login,omitempty"`
+}
+
+type Status struct {
+	State          string `json:"state"`
+	Channel        string `json:"channel,omitempty"`
+	ReconnectCount int    `json:"reconnectCount"`
+	LastError      string `json:"lastError,omitempty"`
+}
+
 // Publish marshals a structured chat message and broadcasts it on the "chat" topic.
 func Publish(bus *events.Bus, msg Message) error {
 	data, err := json.Marshal(msg)
@@ -68,6 +80,37 @@ func Publish(bus *events.Bus, msg Message) error {
 		return err
 	}
 	bus.Publish(events.Event{Topic: "chat", Data: string(data)})
+	return nil
+}
+
+func PublishDelete(bus *events.Bus, messageID string) error {
+	data, err := json.Marshal(DeleteEvent{MessageID: messageID})
+	if err != nil {
+		return err
+	}
+	bus.Publish(events.Event{Topic: "chat.delete", Data: string(data)})
+	return nil
+}
+
+func PublishDeleteUser(bus *events.Bus, login string) error {
+	data, err := json.Marshal(DeleteEvent{Login: login})
+	if err != nil {
+		return err
+	}
+	bus.Publish(events.Event{Topic: "chat.delete", Data: string(data)})
+	return nil
+}
+
+func PublishClear(bus *events.Bus) {
+	bus.Publish(events.Event{Topic: "chat.clear", Data: "{}"})
+}
+
+func PublishStatus(bus *events.Bus, st Status) error {
+	data, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	bus.Publish(events.Event{Topic: "chat.status", Data: string(data)})
 	return nil
 }
 

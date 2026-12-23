@@ -59,11 +59,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** No new DB tables; existing `user:read:chat` scope.
 - **Depends on:** 1.1
 - **Deliverables:**
-  - [ ] Implement Twitch EventSub WebSocket client (`wss://eventsub.wss.twitch.tv/ws`) with keepalive monitoring, `session_reconnect` seamless handoff, and exponential backoff.
-  - [ ] Subscribe to `channel.chat.message`, `channel.chat.message_delete`, `channel.chat.clear`, and `channel.chat.clear_user_messages` for the signed-in broadcaster.
-  - [ ] Map EventSub payloads (display name, login, color, badges, text/emote fragments, reply metadata, timestamp) into structured `chat` events.
-  - [ ] Publish moderation deletion/clear events (`chat.delete`, `chat.clear`) and remove matching DOM elements in `web/chat.html`.
-  - [ ] Lifecycle-bind connection to Twitch login/logout/token refresh and display live chat connection status in `web/index.html`.
+  - [x] Implement Twitch EventSub WebSocket client (`wss://eventsub.wss.twitch.tv/ws`) with keepalive monitoring, `session_reconnect` seamless handoff, and exponential backoff.
+  - [x] Subscribe to `channel.chat.message`, `channel.chat.message_delete`, `channel.chat.clear`, and `channel.chat.clear_user_messages` for the signed-in broadcaster.
+  - [x] Map EventSub payloads (display name, login, color, badges, text/emote fragments, reply metadata, timestamp) into structured `chat` events.
+  - [x] Publish moderation deletion/clear events (`chat.delete`, `chat.clear`) and remove matching DOM elements in `web/chat.html`.
+  - [x] Lifecycle-bind connection to Twitch login/logout/token refresh and display live chat connection status in `web/index.html`.
 - **Done when:** Unit tests with a local mock WebSocket server verify message parsing, delete/clear events, `session_reconnect`, and backoff; live messages appear in dashboard preview and `/chat.html`.
 
 ### 1.3 Chat History, Search & Bot Filtering
@@ -402,7 +402,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Baseline Prototype | `events`, `storage`, `settings`, `chat`, `twitch` | `web/index.html`, `/chat.html`, `GET /events` | `user:read:chat` | — | Done |
 | 1.1 | Structured Chat Protocol & Core Upgrades | `twitch`, `storage`, `chat`, `main.go` | `/chat.html`, `POST /demo` | — | 0 | Done |
-| 1.2 | Live Twitch Chat Ingestion | `twitch`, `chat` | `GET /chat/status`, `/chat.html` | `user:read:chat` | 1.1 | Planned |
+| 1.2 | Live Twitch Chat Ingestion | `twitch`, `chat` | `GET /chat/status`, `/chat.html` | `user:read:chat` | 1.1 | Done |
 | 1.3 | Chat History, Search & Bot Filtering | `chat`, `storage`, `settings` | Dashboard History tab, `/settings/bots` | — | 1.2 | Planned |
 | 1.4 | Multi-Screen Chat Overlays & Themes | `chat`, `themes`, `storage` | `/overlay/chat/<id>`, `/chat.html` | — | 1.1, 1.3 | Planned |
 | 1.5 | Emotes & Animated GIFs | `emotes`, `chat` | `/overlay/chat/<id>` | — | 1.1, 1.4 | Planned |

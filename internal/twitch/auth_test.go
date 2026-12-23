@@ -179,13 +179,22 @@ func TestSessionProviderTokenRefreshAndCallbacks(t *testing.T) {
 		t.Fatalf("refreshed AccessToken = %q, %v, refreshed=%v; want secret2", tok, err, refreshed)
 	}
 
-	// Disconnect triggers inactive callback and AccessToken returns ErrNotConnected.
+	// RefreshToken re-validates explicitly and returns current token.
+	tok, err = a.RefreshToken(t.Context())
+	if err != nil || tok != "secret2" {
+		t.Fatalf("RefreshToken = %q, %v; want secret2", tok, err)
+	}
+
+	// Disconnect triggers inactive callback and token providers return ErrNotConnected.
 	a.logout(httptest.NewRecorder(), httptest.NewRequest("POST", "/twitch/logout", nil))
 	if len(events) != 2 || events[1].Active || observedFromGetter[1] {
 		t.Fatalf("unexpected logout events: %+v, getter=%v", events, observedFromGetter)
 	}
 	if _, err := a.AccessToken(t.Context()); !errors.Is(err, ErrNotConnected) {
 		t.Fatalf("AccessToken after logout = %v, want ErrNotConnected", err)
+	}
+	if _, err := a.RefreshToken(t.Context()); !errors.Is(err, ErrNotConnected) {
+		t.Fatalf("RefreshToken after logout = %v, want ErrNotConnected", err)
 	}
 
 	unsub()
