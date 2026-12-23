@@ -113,6 +113,27 @@ func (a *Auth) AccessToken(ctx context.Context) (string, error) {
 	return token, nil
 }
 
+// RefreshToken forces a validation/refresh check against Twitch and returns the updated access token.
+func (a *Auth) RefreshToken(ctx context.Context) (string, error) {
+	a.mu.Lock()
+	if a.token == nil {
+		a.mu.Unlock()
+		return "", ErrNotConnected
+	}
+	a.check(context.WithValue(ctx, oauth2.HTTPClient, a.client))
+	snap, listeners := a.takeNotifyLocked()
+	var token string
+	if a.token != nil {
+		token = a.token.AccessToken
+	}
+	a.mu.Unlock()
+	notify(snap, listeners)
+	if token == "" {
+		return "", ErrNotConnected
+	}
+	return token, nil
+}
+
 // OnChange registers a listener invoked whenever the visible session state changes.
 func (a *Auth) OnChange(fn func(Session)) func() {
 	if fn == nil {

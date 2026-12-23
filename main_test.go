@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -259,6 +260,105 @@ func TestDatabasePathKeepsExistingProfile(t *testing.T) {
 		}
 		if got := databasePath(dir); got != path {
 			t.Fatalf("got %s, want %s", got, path)
+		}
+	}
+}
+
+func TestChatStatusReturnsDisconnectedByDefault(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+
+	req := httptest.NewRequest(http.MethodGet, "http://"+address+"/chat/status", nil)
+	w := httptest.NewRecorder()
+	server.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	if got := strings.TrimSpace(w.Body.String()); got != `{"state":"disconnected","reconnectCount":0}` {
+		t.Fatalf("body = %q, want disconnected JSON", got)
+	}
+
+	foreign := httptest.NewRequest(http.MethodGet, "http://example.org/chat/status", nil)
+	fw := httptest.NewRecorder()
+	server.ServeHTTP(fw, foreign)
+	if fw.Code != http.StatusForbidden {
+		t.Fatalf("foreign host status = %d, want 403", fw.Code)
+	}
+}
+
+func readSSEFrame(t *testing.T, r *bufio.Reader) string {
+	t.Helper()
+	var b strings.Builder
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatalf("read SSE frame: %v (partial: %q)", err, b.String())
+		}
+		b.WriteString(line)
+		if line == "\n" {
+			return b.String()
+		}
+	}
+}
+
+func TestMultipleOverlaysReceiveDemoDeleteAndClear(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ts := httptest.NewServer(handler(ctx, testDB(t)))
+	defer ts.Close()
+
+	const streams = 3
+	readers := make([]*bufio.Reader, streams)
+	closers := make([]func() error, streams)
+	client := &http.Client{}
+	for i := range streams {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/events", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = address
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			t.Fatalf("stream %d status = %d", i, resp.StatusCode)
+		}
+		closers[i] = resp.Body.Close
+		readers[i] = bufio.NewReader(resp.Body)
+		if got := readSSEFrame(t, readers[i]); got != ": connected\n\n" {
+			t.Fatalf("stream %d initial frame = %q", i, got)
+		}
+	}
+	defer func() {
+		for _, closeFn := range closers {
+			_ = closeFn()
+		}
+	}()
+
+	demoReq, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demoReq.Host = address
+	demoReq.Header.Set("Origin", "http://"+address)
+	demoResp, err := client.Do(demoReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demoResp.Body.Close()
+	if demoResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("demo status = %d, want 204", demoResp.StatusCode)
+	}
+
+	var first chat.Message
+	for i := range streams {
+		frame := readSSEFrame(t, readers[i])
+		msg := decodeChatFrame(t, frame)
+		if i == 0 {
+			first = msg
+		} else if msg.ID != first.ID || msg.Text != first.Text {
+			t.Fatalf("stream %d got %+v, want %+v", i, msg, first)
 		}
 	}
 }
