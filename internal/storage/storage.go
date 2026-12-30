@@ -61,6 +61,14 @@ var baseMigrations = []Migration{
 			updated_at          TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 4,
+		SQL: `ALTER TABLE chat_screens ADD COLUMN show_twitch_emotes INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_7tv_emotes    INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_bttv_emotes   INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_ffz_emotes    INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN emote_scale        REAL NOT NULL DEFAULT 1.0;`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

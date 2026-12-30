@@ -102,10 +102,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite or disk cache with TTL and manual refresh; no new Twitch scopes.
 - **Depends on:** 1.1, 1.4
 - **Deliverables:**
-  - [ ] Implement `internal/emotes` fetcher + in-memory/disk cache for Twitch emote URLs (from EventSub fragments) plus global & channel sets from 7TV, BTTV, and FFZ with graceful provider fallback.
-  - [ ] Build safe DOM fragment renderer (`document.createTextNode` + `<img>` with `https:` host allowlist, `alt` fallback text, `loading="lazy"`, zero `innerHTML`).
-  - [ ] Add per-provider enable toggles and emote scale factor per chat screen.
-  - [ ] Support graceful reload when a streamer updates channel emotes (`POST /emotes/refresh`).
+  - [x] Implement `internal/emotes` fetcher + in-memory/disk cache for Twitch emote URLs (from EventSub fragments) plus global & channel sets from 7TV, BTTV, and FFZ with graceful provider fallback.
+  - [x] Build safe DOM fragment renderer (`document.createTextNode` + `<img>` with `https:` host allowlist, `alt` fallback text, `loading="lazy"`, zero `innerHTML`).
+  - [x] Add per-provider enable toggles and emote scale factor per chat screen.
+  - [x] Support graceful reload when a streamer updates channel emotes (`POST /emotes/refresh`).
 - **Done when:** Mocked provider responses verify caching/fallback/URL filtering, and mixed text + emote + hostile markup strings render emotes cleanly while escaping markup as text.
 
 ### 1.6 Chat Bot (Commands, Timers & Event Auto-Replies)

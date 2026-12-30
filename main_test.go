@@ -537,3 +537,25 @@ func TestCustomThemeZIPAssignServeAndDeleteResetsScreen(t *testing.T) {
 		t.Fatalf("screen theme after delete = %q, want classic", sc.Theme)
 	}
 }
+
+func TestEmotesEndpointsEnforceHostAndOrigin(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+	for _, tc := range []struct {
+		method, url, origin string
+		want                int
+	}{
+		{http.MethodGet, "http://example.org/emotes/catalog", "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/emotes/refresh", "https://example.org", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/emotes/refresh", "", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, nil)
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d", tc.method, tc.url, tc.origin, w.Code, tc.want)
+		}
+	}
+}

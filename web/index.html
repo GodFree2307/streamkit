@@ -322,6 +322,10 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
             Скрывать через (сек, 0 = никогда)
             <input id="screen-fade-seconds" name="fadeSeconds" type="number" min="0" max="3600" step="1" value="0" required>
           </label>
+          <label class="field" for="screen-emote-scale">
+            Масштаб эмоутов (0.5–3.0)
+            <input id="screen-emote-scale" name="emoteScale" type="number" min="0.5" max="3" step="0.1" value="1" required>
+          </label>
         </div>
         <div class="row options-row">
           <label class="checkbox-row">
@@ -343,6 +347,24 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
           <label class="checkbox-row">
             <input id="screen-hide-bots" type="checkbox" checked>
             Скрывать ботов
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="screen-emote-twitch" type="checkbox" checked>
+            Эмоуты Twitch
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-emote-7tv" type="checkbox" checked>
+            7TV
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-emote-bttv" type="checkbox" checked>
+            BTTV
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-emote-ffz" type="checkbox" checked>
+            FFZ
           </label>
         </div>
         <div class="row">
@@ -379,6 +401,15 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
         </form>
       </details>
       <p id="themes-status" class="status" role="status"></p>
+    </section>
+    <section id="emotes-section" aria-labelledby="emotes-title">
+      <h2 id="emotes-title">Эмоуты: Twitch, 7TV, BTTV, FFZ</h2>
+      <p>Нативные эмоуты Twitch подставляются автоматически из живого чата. Наборы 7TV, BTTV и FFZ кэшируются локально (глобальные и канальные).</p>
+      <p id="emotes-summary" class="meta">Загружаем статус каталога…</p>
+      <div class="row">
+        <button id="emotes-refresh" class="button-secondary" type="button">Обновить каталог эмоутов</button>
+      </div>
+      <p id="emotes-status" class="status" role="status"></p>
     </section>
     <section id="bots-section" aria-labelledby="bots-title">
       <h2 id="bots-title">Фильтр ботов</h2>
