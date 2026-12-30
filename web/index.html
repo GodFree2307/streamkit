@@ -186,6 +186,40 @@ iframe {
   background: repeating-conic-gradient(#24222c 0% 25%, #1d1b24 0% 50%) 0 / 24px 24px;
 }
 .status { min-height: 1.5em; margin: 10px 0 0; font-size: .875rem; }
+.hint { margin: 8px 0 14px; font-size: .875rem; color: #9c95a9; }
+.section-spacer { margin-top: 18px; }
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+.field-grid .field { margin-bottom: 0; }
+.field-grid input, .field-grid select { flex: 0 0 auto; width: 100%; }
+.theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.theme-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #101014;
+  border: 1px solid #30303a;
+  border-radius: 10px;
+}
+.theme-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.theme-slug { font-size: .8125rem; color: #9c95a9; }
+.theme-form { margin-top: 12px; }
+.theme-form .row { margin-bottom: 10px; }
+input[type="file"] { flex: 1 1 240px; padding: 8px; }
 </style>
 <main>
   <header>
@@ -223,50 +257,24 @@ iframe {
       <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
       <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
     </section>
-    <section>
-      <h2><label for="overlay-url">URL оверлея</label></h2>
-      <p>В OBS добавьте источник «Браузер» и вставьте этот адрес в поле URL.</p>
+    <section id="screens-section" aria-labelledby="screens-title">
+      <h2 id="screens-title">Экраны чата и предпросмотр</h2>
+      <p>Создавайте отдельные оверлеи для разных сцен OBS — каждый со своей темой, размером шрифта и фильтрами.</p>
       <div class="row">
-        <input id="overlay-url" type="url" readonly>
-        <button id="copy" type="button">Скопировать URL</button>
+        <select id="screen-select" aria-label="Выбранный экран чата"></select>
+        <button id="screen-new" class="button-secondary" type="button">+ Новый экран</button>
+        <button id="screen-delete" class="button-danger" type="button" disabled>Удалить экран</button>
       </div>
-      <p id="copy-status" class="status" role="status"></p>
-    </section>
-    <section>
-      <h2>Настройки чата</h2>
-      <form id="settings">
-        <label for="font-size">Размер шрифта (12–64 пикселя)</label>
+      <div class="section-spacer">
+        <label class="field" for="overlay-url">URL выбранного оверлея для OBS</label>
         <div class="row">
-          <input id="font-size" name="fontSize" type="number" min="12" max="64" step="1" value="20" required disabled>
-          <button type="submit" disabled>Сохранить</button>
+          <input id="overlay-url" type="url" readonly>
+          <button id="copy" type="button">Скопировать URL</button>
         </div>
-      </form>
-      <p id="settings-status" class="status" role="status"></p>
-    </section>
-    <section id="bots-section" aria-labelledby="bots-title">
-      <h2 id="bots-title">Фильтр ботов</h2>
-      <p>Сообщения активных ботов сохраняются в локальной истории, но не попадают в живой оверлей и скрыты в истории по умолчанию.</p>
-      <form id="bots-form">
-        <label class="checkbox-row">
-          <input id="bots-use-defaults" type="checkbox" checked>
-          Использовать встроенный список ботов
-        </label>
-        <div id="bots-defaults-list" class="check-grid" aria-label="Встроенные боты"></div>
-        <label class="field" for="bots-custom-input">Добавить своего бота (логин без @, латиница, цифры, _ и -)</label>
-        <div class="row">
-          <input id="bots-custom-input" type="text" maxlength="41" autocomplete="off" spellcheck="false" placeholder="my_helper_bot">
-          <button id="bots-add" class="button-secondary" type="button">Добавить</button>
-        </div>
-        <ul id="bots-custom-list" class="chip-list" aria-label="Пользовательские боты"></ul>
-        <div class="row">
-          <button id="bots-save" type="submit" disabled>Сохранить фильтр ботов</button>
-        </div>
-      </form>
-      <p id="bots-status" class="status" role="status"></p>
-    </section>
-    <section>
-      <h2>Предпросмотр</h2>
-      <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
+        <p class="hint">Адрес <code>/chat.html</code> остаётся псевдонимом основного экрана <code>default</code>.</p>
+        <p id="copy-status" class="status" role="status"></p>
+      </div>
+      <iframe id="preview-frame" src="/overlay/chat/default" title="Предпросмотр оверлея чата"></iframe>
       <button id="demo" type="button">Отправить тестовое сообщение</button>
       <details class="custom-demo">
         <summary>Свой текст для проверки</summary>
@@ -288,6 +296,110 @@ iframe {
         </form>
       </details>
       <p id="demo-status" class="status" role="status"></p>
+      <form id="screen-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="screen-name">
+            Название экрана
+            <input id="screen-name" name="name" maxlength="60" required>
+          </label>
+          <label class="field" for="screen-theme">
+            Тема оформления
+            <select id="screen-theme" name="theme"></select>
+          </label>
+          <label class="field" for="font-size">
+            Размер шрифта (12–64 px)
+            <input id="font-size" name="fontSize" type="number" min="12" max="64" step="1" value="20" required disabled>
+          </label>
+          <label class="field" for="screen-line-height">
+            Межстрочный интервал (1.0–2.5)
+            <input id="screen-line-height" name="lineHeight" type="number" min="1" max="2.5" step="0.1" value="1.4" required>
+          </label>
+          <label class="field" for="screen-max-messages">
+            Максимум строк (1–100)
+            <input id="screen-max-messages" name="maxMessages" type="number" min="1" max="100" step="1" value="20" required>
+          </label>
+          <label class="field" for="screen-fade-seconds">
+            Скрывать через (сек, 0 = никогда)
+            <input id="screen-fade-seconds" name="fadeSeconds" type="number" min="0" max="3600" step="1" value="0" required>
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="screen-highlight-roles" type="checkbox" checked>
+            Подсветка ролей
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-show-badges" type="checkbox" checked>
+            Значки
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-show-timestamps" type="checkbox">
+            Время
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-show-events" type="checkbox" checked>
+            Системные события
+          </label>
+          <label class="checkbox-row">
+            <input id="screen-hide-bots" type="checkbox" checked>
+            Скрывать ботов
+          </label>
+        </div>
+        <div class="row">
+          <button id="screen-save" type="submit" disabled>Сохранить экран</button>
+        </div>
+      </form>
+      <p id="settings-status" class="status" role="status"></p>
+    </section>
+    <section id="themes-section" aria-labelledby="themes-title">
+      <h2 id="themes-title">Пользовательские темы чата</h2>
+      <p>Загрузите ZIP-архив (до 10 МБ) или локальную папку с <code>index.html</code>. Пользовательские темы запускаются в изолированном <code>iframe</code> с безопасным мостом <code>/theme-bridge.js</code>.</p>
+      <ul id="themes-list" class="theme-list" aria-label="Установленные пользовательские темы"></ul>
+      <form id="theme-zip-form" class="theme-form">
+        <div class="row">
+          <input id="theme-zip-slug" type="text" maxlength="40" pattern="[a-z0-9][a-z0-9-]{0,39}" autocomplete="off" spellcheck="false" placeholder="slug (необязательно)">
+          <input id="theme-zip-name" type="text" maxlength="60" placeholder="Название темы (необязательно)">
+        </div>
+        <div class="row">
+          <input id="theme-zip-file" type="file" accept=".zip,application/zip" required>
+          <button type="submit">Загрузить ZIP</button>
+        </div>
+      </form>
+      <details class="section-spacer">
+        <summary>Импортировать из локальной папки</summary>
+        <form id="theme-folder-form" class="theme-form">
+          <div class="row">
+            <input id="theme-folder-slug" type="text" maxlength="40" pattern="[a-z0-9][a-z0-9-]{0,39}" autocomplete="off" spellcheck="false" placeholder="slug (необязательно)">
+            <input id="theme-folder-name" type="text" maxlength="60" placeholder="Название темы (необязательно)">
+          </div>
+          <div class="row">
+            <input id="theme-folder-path" type="text" placeholder="Абсолютный путь к папке темы" required>
+            <button class="button-secondary" type="submit">Импортировать папку</button>
+          </div>
+        </form>
+      </details>
+      <p id="themes-status" class="status" role="status"></p>
+    </section>
+    <section id="bots-section" aria-labelledby="bots-title">
+      <h2 id="bots-title">Фильтр ботов</h2>
+      <p>Сообщения активных ботов сохраняются в локальной истории, скрываются в истории по умолчанию и могут независимо включаться или скрываться на каждом экране чата.</p>
+      <form id="bots-form">
+        <label class="checkbox-row">
+          <input id="bots-use-defaults" type="checkbox" checked>
+          Использовать встроенный список ботов
+        </label>
+        <div id="bots-defaults-list" class="check-grid" aria-label="Встроенные боты"></div>
+        <label class="field" for="bots-custom-input">Добавить своего бота (логин без @, латиница, цифры, _ и -)</label>
+        <div class="row">
+          <input id="bots-custom-input" type="text" maxlength="41" autocomplete="off" spellcheck="false" placeholder="my_helper_bot">
+          <button id="bots-add" class="button-secondary" type="button">Добавить</button>
+        </div>
+        <ul id="bots-custom-list" class="chip-list" aria-label="Пользовательские боты"></ul>
+        <div class="row">
+          <button id="bots-save" type="submit" disabled>Сохранить фильтр ботов</button>
+        </div>
+      </form>
+      <p id="bots-status" class="status" role="status"></p>
     </section>
   </div>
   <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
@@ -336,42 +448,7 @@ const url = document.querySelector('#overlay-url')
 const copyStatus = document.querySelector('#copy-status')
 const demo = document.querySelector('#demo')
 const demoStatus = document.querySelector('#demo-status')
-const settings = document.querySelector('#settings')
-const fontSize = document.querySelector('#font-size')
-const settingsStatus = document.querySelector('#settings-status')
-url.value = new URL('/chat.html', location.href).href
-
-fetch('/settings').then(response => {
-  if (!response.ok) throw new Error(response.status)
-  return response.json()
-}).then(data => {
-  fontSize.value = data.fontSize
-}).catch(() => {
-  settingsStatus.textContent = 'Не удалось загрузить настройки.'
-}).finally(() => {
-  fontSize.disabled = false
-  settings.querySelector('button').disabled = false
-})
-
-settings.addEventListener('submit', async event => {
-  event.preventDefault()
-  const button = settings.querySelector('button')
-  button.disabled = true
-  settingsStatus.textContent = ''
-  try {
-    const response = await fetch('/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fontSize: Number(fontSize.value) })
-    })
-    if (!response.ok) throw new Error(response.status)
-    settingsStatus.textContent = 'Настройки сохранены.'
-  } catch {
-    settingsStatus.textContent = 'Не удалось сохранить настройки.'
-  } finally {
-    button.disabled = false
-  }
-})
+url.value = new URL('/overlay/chat/default', location.href).href
 
 document.querySelector('#copy').addEventListener('click', async () => {
   try {
@@ -469,5 +546,6 @@ window.addEventListener('message', event => {
   }
 })
 </script>
+<script src="/screens.js"></script>
 <script src="/history.js"></script>
 </html>

@@ -17,6 +17,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/twitch"
 )
 
@@ -41,8 +42,32 @@ func handler(ctx context.Context, db *sql.DB) http.Handler {
 	return newHandler(ctx, db, defaultPingInterval)
 }
 
+func themesDirForDB(db *sql.DB) string {
+	if db != nil {
+		rows, err := db.Query(`PRAGMA database_list`)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var (
+					seq  int
+					name string
+					file string
+				)
+				if err := rows.Scan(&seq, &name, &file); err == nil && name == "main" && file != "" {
+					return filepath.Join(filepath.Dir(file), "themes", "chat")
+				}
+			}
+		}
+	}
+	return filepath.Join(os.TempDir(), "osd-themes")
+}
+
 func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) http.Handler {
 	files, err := fs.Sub(pages, "web")
+	if err != nil {
+		panic(err)
+	}
+	overlayHTML, err := fs.ReadFile(files, "chat.html")
 	if err != nil {
 		panic(err)
 	}
@@ -94,8 +119,15 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	})
 	tw := twitch.Register(ctx, mux, db, address)
 	settings.Register(mux, db, bus)
-	chatSvc := chat.Register(ctx, mux, db, bus)
+	themeStore := themes.NewStore(themesDirForDB(db))
+	chatSvc := chat.Register(ctx, mux, db, bus, chat.Options{
+		OverlayHTML: overlayHTML,
+		ThemeExists: themeStore.Exists,
+	})
 	chat.RegisterLive(ctx, mux, bus, tw, chatSvc)
+	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
+		_ = chatSvc.Screens().ResetTheme(ctx, slug)
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 		callback := r.Host == "localhost:8787" && r.URL.Path == twitch.Callback && r.Method == http.MethodGet

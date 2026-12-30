@@ -42,6 +42,25 @@ var baseMigrations = []Migration{
 		CREATE INDEX IF NOT EXISTS idx_chat_messages_timestamp ON chat_messages (timestamp DESC, seq DESC);
 		CREATE INDEX IF NOT EXISTS idx_chat_messages_login ON chat_messages (login);`,
 	},
+	{
+		Version: 3,
+		SQL: `CREATE TABLE IF NOT EXISTS chat_screens (
+			id                  TEXT PRIMARY KEY,
+			name                TEXT NOT NULL,
+			theme               TEXT NOT NULL DEFAULT 'classic',
+			font_size           INTEGER NOT NULL DEFAULT 20,
+			line_height         REAL NOT NULL DEFAULT 1.4,
+			max_messages        INTEGER NOT NULL DEFAULT 20,
+			fade_seconds        INTEGER NOT NULL DEFAULT 0,
+			highlight_roles     INTEGER NOT NULL DEFAULT 1,
+			show_badges         INTEGER NOT NULL DEFAULT 1,
+			show_timestamps     INTEGER NOT NULL DEFAULT 0,
+			show_channel_events INTEGER NOT NULL DEFAULT 1,
+			hide_bots           INTEGER NOT NULL DEFAULT 1,
+			created_at          TEXT NOT NULL,
+			updated_at          TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

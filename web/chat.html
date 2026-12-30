@@ -3,8 +3,12 @@
 <meta charset="utf-8">
 <title>Чат</title>
 <style>
-  body {
+  html, body {
     margin: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
     color: white;
     font: 20px/1.4 "Segoe UI", sans-serif;
   }
@@ -14,6 +18,8 @@
     justify-content: end;
     height: 100vh;
     overflow: hidden;
+    padding: 4px;
+    box-sizing: border-box;
   }
   p {
     margin: 6px;
@@ -21,7 +27,34 @@
     background: #13131deb;
     border-radius: 14px;
     overflow-wrap: anywhere;
+    transition: opacity .45s ease;
   }
+  p.is-fading {
+    opacity: 0;
+  }
+  .time {
+    margin-right: 8px;
+    font-size: 0.72em;
+    color: #a9a2b8;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 0.65em;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    background: #2b2938;
+    color: #f2eff8;
+  }
+  .badge-broadcaster { background: #b8324a; color: #fff; }
+  .badge-moderator { background: #1f7a4d; color: #eafff4; }
+  .badge-vip { background: #7f2ca8; color: #fceeff; }
+  .badge-subscriber { background: #38518a; color: #edf2ff; }
   .author {
     color: #abf2d0;
   }
@@ -44,6 +77,72 @@
     color: #c3becd;
     white-space: pre-wrap;
   }
+  p.role-broadcaster { border-left: 4px solid #ff5c77; }
+  p.role-moderator { border-left: 4px solid #35d07f; }
+  p.role-vip { border-left: 4px solid #d27aff; }
+  p.role-subscriber { border-left: 4px solid #6b9cff; }
+
+  /* Compact theme */
+  body[data-theme="compact"] p {
+    margin: 2px 4px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #101018d8;
+  }
+  body[data-theme="compact"] .reply {
+    display: inline;
+    margin: 0 8px 0 0;
+  }
+
+  /* Bubbles theme */
+  body[data-theme="bubbles"] main {
+    align-items: flex-start;
+  }
+  body[data-theme="bubbles"] p {
+    max-width: min(92%, 680px);
+    margin: 5px 6px;
+    padding: 10px 16px;
+    border-radius: 20px 20px 20px 6px;
+    background: #1b1a28f0;
+    border: 1px solid #3a374b;
+  }
+  body[data-theme="bubbles"] p.role-broadcaster { border-color: #ff5c77; border-left-width: 3px; }
+  body[data-theme="bubbles"] p.role-moderator { border-color: #35d07f; border-left-width: 3px; }
+  body[data-theme="bubbles"] p.role-vip { border-color: #d27aff; border-left-width: 3px; }
+  body[data-theme="bubbles"] p.role-subscriber { border-color: #6b9cff; border-left-width: 3px; }
+
+  /* Single-line horizontal ticker theme */
+  body[data-theme="ticker"] main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  body[data-theme="ticker"] p {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #13131deb;
+    white-space: nowrap;
+  }
+  body[data-theme="ticker"] .text {
+    white-space: nowrap;
+  }
+  body[data-theme="ticker"] .reply {
+    display: none;
+  }
+
+  #custom-theme-frame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
 </style>
 <main aria-live="polite"></main>
 <script>
@@ -51,10 +150,165 @@
   const events = new EventSource('/events')
   const hexColor = /^#[0-9a-fA-F]{6}$/
   const validKinds = new Set(['chat', 'action', 'system'])
+  const builtinThemes = new Set(['classic', 'compact', 'bubbles', 'ticker'])
+  const badgeLabels = {
+    broadcaster: 'Стример',
+    moderator: 'MOD',
+    vip: 'VIP',
+    subscriber: 'SUB'
+  }
+  const roleOrder = ['broadcaster', 'moderator', 'vip', 'subscriber']
+
+  const pathMatch = location.pathname.match(/^\/overlay\/chat\/([a-z0-9][a-z0-9_-]{0,39})$/)
+  const screenId = pathMatch ? pathMatch[1] : 'default'
+
+  let screen = {
+    id: screenId,
+    theme: 'classic',
+    fontSize: 20,
+    lineHeight: 1.4,
+    maxMessages: 20,
+    fadeSeconds: 0,
+    highlightRoles: true,
+    showBadges: true,
+    showTimestamps: false,
+    showChannelEvents: true,
+    hideBots: true
+  }
+
+  let revision = 0
+  let customFrame = null
+  let customThemeKey = ''
+  let customThemeReady = false
+  const fadeTimers = new Map()
+
+  function clearElementTimer(el) {
+    const timers = fadeTimers.get(el)
+    if (!timers) return
+    clearTimeout(timers.fade)
+    clearTimeout(timers.remove)
+    fadeTimers.delete(el)
+  }
+
+  function removeLine(el) {
+    clearElementTimer(el)
+    el.remove()
+  }
+
+  function scheduleFade(el, seconds) {
+    clearElementTimer(el)
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      el.classList.remove('is-fading')
+      return
+    }
+    const fade = setTimeout(() => {
+      el.classList.add('is-fading')
+    }, seconds * 1000)
+    const remove = setTimeout(() => {
+      removeLine(el)
+    }, seconds * 1000 + 500)
+    fadeTimers.set(el, { fade, remove })
+  }
+
+  function pruneMessages() {
+    const max = Number.isInteger(screen.maxMessages) && screen.maxMessages > 0 ? screen.maxMessages : 20
+    while (chat.childElementCount > max && chat.firstElementChild) {
+      removeLine(chat.firstElementChild)
+    }
+  }
+
+  function postToCustomTheme(type, payload) {
+    if (!customFrame || !customFrame.contentWindow || !customThemeReady) return
+    customFrame.contentWindow.postMessage({ type, payload }, '*')
+  }
+
+  function teardownCustomTheme() {
+    if (customFrame) {
+      customFrame.remove()
+      customFrame = null
+    }
+    customThemeKey = ''
+    customThemeReady = false
+    chat.hidden = false
+  }
+
+  async function mountCustomTheme(themeId) {
+    if (customThemeKey === themeId && customFrame) {
+      postToCustomTheme('osd.theme.screen', screen)
+      return
+    }
+    teardownCustomTheme()
+    customThemeKey = themeId
+    try {
+      const response = await fetch('/themes', { cache: 'no-store' })
+      if (!response.ok) throw new Error(response.status)
+      const data = await response.json()
+      const themes = Array.isArray(data.themes) ? data.themes : []
+      const match = themes.find(item => item && item.id === themeId && !item.builtIn)
+      if (!match || screen.theme !== themeId) {
+        if (screen.theme === themeId) {
+          document.body.dataset.theme = 'classic'
+          customThemeKey = ''
+        }
+        return
+      }
+      const entry = typeof match.entry === 'string' && match.entry ? match.entry : 'index.html'
+      const safeEntry = entry.split('/').map(encodeURIComponent).join('/')
+      const frame = document.createElement('iframe')
+      frame.id = 'custom-theme-frame'
+      frame.setAttribute('sandbox', 'allow-scripts')
+      frame.title = 'Пользовательская тема чата'
+      frame.src = `/themes/chat/${encodeURIComponent(match.id)}/${safeEntry}`
+      customFrame = frame
+      customThemeReady = false
+      chat.hidden = true
+      document.body.append(frame)
+    } catch (error) {
+      console.error('Не удалось загрузить тему чата', error)
+      customThemeKey = ''
+      chat.hidden = false
+      document.body.dataset.theme = 'classic'
+    }
+  }
+
+  function applyScreen(data) {
+    if (!data || typeof data !== 'object') return
+    const next = { ...screen, ...data }
+    if (!Number.isInteger(next.fontSize) || next.fontSize < 12 || next.fontSize > 64) {
+      next.fontSize = screen.fontSize
+    }
+    if (typeof next.lineHeight !== 'number' || !Number.isFinite(next.lineHeight) || next.lineHeight < 1 || next.lineHeight > 2.5) {
+      next.lineHeight = screen.lineHeight
+    }
+    if (!Number.isInteger(next.maxMessages) || next.maxMessages < 1 || next.maxMessages > 100) {
+      next.maxMessages = screen.maxMessages
+    }
+    if (!Number.isInteger(next.fadeSeconds) || next.fadeSeconds < 0 || next.fadeSeconds > 3600) {
+      next.fadeSeconds = screen.fadeSeconds
+    }
+    const prevFade = screen.fadeSeconds
+    screen = next
+    document.body.style.fontSize = `${screen.fontSize}px`
+    document.body.style.lineHeight = String(screen.lineHeight)
+    pruneMessages()
+    if (prevFade !== screen.fadeSeconds) {
+      for (const el of Array.from(chat.children)) {
+        scheduleFade(el, screen.fadeSeconds)
+      }
+    }
+    if (builtinThemes.has(screen.theme)) {
+      teardownCustomTheme()
+      document.body.dataset.theme = screen.theme
+    } else {
+      document.body.dataset.theme = 'classic'
+      mountCustomTheme(screen.theme)
+    }
+  }
 
   function applySettings(data) {
+    if (screenId !== 'default') return
     if (data && Number.isInteger(data.fontSize) && data.fontSize >= 12 && data.fontSize <= 64) {
-      document.body.style.fontSize = `${data.fontSize}px`
+      applyScreen({ fontSize: data.fontSize })
     }
   }
 
@@ -70,17 +324,36 @@
     return { author: 'Demo', text: String(raw), kind: 'chat' }
   }
 
-  let revision = 0
-  events.onopen = async () => {
+  function notifyParentChanged() {
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'chat.changed' }, location.origin)
+    }
+  }
+
+  window.addEventListener('message', event => {
+    if (!customFrame || event.source !== customFrame.contentWindow) return
+    if (!event.data || event.data.type !== 'osd.theme.ready') return
+    customThemeReady = true
+    postToCustomTheme('osd.theme.init', { screen })
+  })
+
+  async function loadScreenConfig() {
     const initial = ++revision
     try {
-      const response = await fetch('/settings', { cache: 'no-store' })
+      const response = await fetch(`/chat/screens/${encodeURIComponent(screenId)}`, { cache: 'no-store' })
       if (!response.ok) throw new Error(response.status)
       const data = await response.json()
-      if (initial === revision) applySettings(data)
+      if (initial === revision) applyScreen(data)
     } catch (error) {
-      console.error('Не удалось загрузить настройки чата', error)
+      console.error('Не удалось загрузить настройки экрана чата', error)
     }
+  }
+
+  applyScreen(screen)
+  loadScreenConfig()
+
+  events.onopen = () => {
+    loadScreenConfig()
   }
 
   events.addEventListener('settings', event => {
@@ -92,11 +365,18 @@
     }
   })
 
-  function notifyParentChanged() {
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: 'chat.changed' }, location.origin)
+  events.addEventListener('chat.screen', event => {
+    try {
+      const payload = JSON.parse(event.data)
+      if (!payload || typeof payload !== 'object' || payload.id !== screenId) return
+      if (payload.action === 'upsert' && payload.screen) {
+        revision++
+        applyScreen(payload.screen)
+      }
+    } catch (error) {
+      console.error('Не удалось обновить экран чата', error)
     }
-  }
+  })
 
   events.addEventListener('chat.delete', event => {
     try {
@@ -107,9 +387,10 @@
       if (!targetId && !targetLogin) return
       for (const el of Array.from(chat.children)) {
         if ((targetId && el.dataset.id === targetId) || (targetLogin && el.dataset.login === targetLogin)) {
-          el.remove()
+          removeLine(el)
         }
       }
+      postToCustomTheme('osd.theme.delete', { messageId: targetId, login: targetLogin })
       notifyParentChanged()
     } catch (error) {
       console.error('Не удалось обработать удаление сообщения', error)
@@ -117,7 +398,11 @@
   })
 
   events.addEventListener('chat.clear', () => {
+    for (const el of Array.from(chat.children)) {
+      clearElementTimer(el)
+    }
     chat.replaceChildren()
+    postToCustomTheme('osd.theme.clear', {})
     notifyParentChanged()
   })
 
@@ -133,11 +418,38 @@
     }
   }
 
+  function formatShortTime(raw) {
+    const date = typeof raw === 'string' && raw ? new Date(raw) : new Date()
+    if (Number.isNaN(date.getTime())) return ''
+    return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  }
+
+  function detectRole(badges) {
+    if (!Array.isArray(badges)) return ''
+    for (const role of roleOrder) {
+      if (badges.includes(role)) return role
+    }
+    return ''
+  }
+
   events.onmessage = event => {
     const msg = parseMessage(event.data)
     const kind = validKinds.has(msg.kind) ? msg.kind : 'chat'
+    if (screen.hideBots && msg.isBot) return
+    if (!screen.showChannelEvents && kind === 'system') return
+
+    if (customFrame && !builtinThemes.has(screen.theme)) {
+      postToCustomTheme('osd.theme.message', msg)
+      notifyParentChanged()
+      return
+    }
+
     const line = document.createElement('p')
     line.className = `kind-${kind}`
+    const role = screen.highlightRoles ? detectRole(msg.badges) : ''
+    if (role) {
+      line.classList.add(`role-${role}`)
+    }
     if (typeof msg.id === 'string' && msg.id) {
       line.dataset.id = msg.id
     }
@@ -153,6 +465,27 @@
       line.append(reply)
     }
 
+    if (screen.showTimestamps) {
+      const ts = formatShortTime(msg.timestamp)
+      if (ts) {
+        const time = document.createElement('span')
+        time.className = 'time'
+        time.textContent = ts
+        line.append(time)
+      }
+    }
+
+    if (screen.showBadges && Array.isArray(msg.badges)) {
+      for (const rawBadge of msg.badges) {
+        if (typeof rawBadge !== 'string' || !rawBadge) continue
+        const key = rawBadge.toLowerCase()
+        const badge = document.createElement('span')
+        badge.className = badgeLabels[key] ? `badge badge-${key}` : 'badge'
+        badge.textContent = badgeLabels[key] || rawBadge.slice(0, 12)
+        line.append(badge)
+      }
+    }
+
     const author = document.createElement('b')
     author.className = 'author'
     if (typeof msg.color === 'string' && hexColor.test(msg.color)) {
@@ -163,13 +496,12 @@
 
     const text = document.createElement('span')
     text.className = 'text'
-    text.textContent = msg.text
+    text.textContent = screen.theme === 'ticker' ? msg.text.replace(/\s+/g, ' ') : msg.text
 
     line.append(author, text)
     chat.append(line)
-    while (chat.childElementCount > 20 && chat.firstElementChild) {
-      chat.firstElementChild.remove()
-    }
+    pruneMessages()
+    scheduleFade(line, screen.fadeSeconds)
     notifyParentChanged()
   }
 </script>
