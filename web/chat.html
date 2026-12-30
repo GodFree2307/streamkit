@@ -92,6 +92,12 @@
     }
   })
 
+  function notifyParentChanged() {
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'chat.changed' }, location.origin)
+    }
+  }
+
   events.addEventListener('chat.delete', event => {
     try {
       const data = JSON.parse(event.data)
@@ -104,6 +110,7 @@
           el.remove()
         }
       }
+      notifyParentChanged()
     } catch (error) {
       console.error('Не удалось обработать удаление сообщения', error)
     }
@@ -111,6 +118,7 @@
 
   events.addEventListener('chat.clear', () => {
     chat.replaceChildren()
+    notifyParentChanged()
   })
 
   events.addEventListener('chat.status', event => {
@@ -162,6 +170,7 @@
     while (chat.childElementCount > 20 && chat.firstElementChild) {
       chat.firstElementChild.remove()
     }
+    notifyParentChanged()
   }
 </script>
 </html>

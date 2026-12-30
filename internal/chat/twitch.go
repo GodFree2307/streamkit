@@ -40,10 +40,12 @@ type sessionSource interface {
 }
 
 type liveManager struct {
-	ctx  context.Context
-	bus  *events.Bus
-	auth sessionSource
-	cfg  LiveConfig
+	ctx     context.Context
+	bus     *events.Bus
+	auth    sessionSource
+	history *HistoryStore
+	bots    *BotFilter
+	cfg     LiveConfig
 
 	mu     sync.Mutex
 	key    string
@@ -54,17 +56,19 @@ type liveManager struct {
 }
 
 // RegisterLive wires Twitch EventSub chat ingestion and GET /chat/status into mux.
-func RegisterLive(ctx context.Context, mux *http.ServeMux, bus *events.Bus, auth *twitch.Auth) {
-	registerLive(ctx, mux, bus, auth, LiveConfig{})
+func RegisterLive(ctx context.Context, mux *http.ServeMux, bus *events.Bus, auth *twitch.Auth, svc *Service) {
+	registerLive(ctx, mux, bus, auth, svc, LiveConfig{})
 }
 
-func registerLive(ctx context.Context, mux *http.ServeMux, bus *events.Bus, auth sessionSource, cfg LiveConfig) {
+func registerLive(ctx context.Context, mux *http.ServeMux, bus *events.Bus, auth sessionSource, svc *Service, cfg LiveConfig) {
 	m := &liveManager{
-		ctx:    ctx,
-		bus:    bus,
-		auth:   auth,
-		cfg:    cfg,
-		status: Status{State: string(twitch.StateDisconnected)},
+		ctx:     ctx,
+		bus:     bus,
+		auth:    auth,
+		history: svc.History(),
+		bots:    svc.Bots(),
+		cfg:     cfg,
+		status:  Status{State: string(twitch.StateDisconnected)},
 	}
 	mux.HandleFunc("GET /chat/status", func(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
@@ -198,12 +202,22 @@ func (m *liveManager) handleNotification(n twitch.Notification) {
 		if err != nil {
 			return
 		}
-		_ = Publish(m.bus, msg)
+		if m.history != nil {
+			if err := m.history.Save(m.ctx, msg); err != nil {
+				return
+			}
+		}
+		if m.bots == nil || !m.bots.IsBotMessage(msg) {
+			_ = Publish(m.bus, msg)
+		}
 	case "channel.chat.message_delete":
 		var ev struct {
 			MessageID string `json:"message_id"`
 		}
 		if json.Unmarshal(n.Event, &ev) == nil && ev.MessageID != "" {
+			if m.history != nil {
+				_ = m.history.MarkDeleted(m.ctx, ev.MessageID)
+			}
 			_ = PublishDelete(m.bus, ev.MessageID)
 		}
 	case "channel.chat.clear_user_messages":
@@ -211,9 +225,16 @@ func (m *liveManager) handleNotification(n twitch.Notification) {
 			TargetUserLogin string `json:"target_user_login"`
 		}
 		if json.Unmarshal(n.Event, &ev) == nil && ev.TargetUserLogin != "" {
-			_ = PublishDeleteUser(m.bus, strings.ToLower(ev.TargetUserLogin))
+			login := strings.ToLower(ev.TargetUserLogin)
+			if m.history != nil {
+				_ = m.history.MarkDeletedByLogin(m.ctx, login)
+			}
+			_ = PublishDeleteUser(m.bus, login)
 		}
 	case "channel.chat.clear":
+		if m.history != nil {
+			_ = m.history.MarkAllDeleted(m.ctx)
+		}
 		PublishClear(m.bus)
 	}
 }

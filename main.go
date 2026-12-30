@@ -94,8 +94,8 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	})
 	tw := twitch.Register(ctx, mux, db, address)
 	settings.Register(mux, db, bus)
-	chat.Register(mux, bus)
-	chat.RegisterLive(ctx, mux, bus, tw)
+	chatSvc := chat.Register(ctx, mux, db, bus)
+	chat.RegisterLive(ctx, mux, bus, tw, chatSvc)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 		callback := r.Host == "localhost:8787" && r.URL.Path == twitch.Callback && r.Method == http.MethodGet

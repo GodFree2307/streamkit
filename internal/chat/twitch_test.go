@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/twitch"
 )
 
@@ -206,7 +208,7 @@ func TestRegisterLiveStreamsMessagesModerationAndStatus(t *testing.T) {
 	defer stop()
 	mux := http.NewServeMux()
 	src := &fakeSessionSource{}
-	registerLive(ctx, mux, &bus, src, LiveConfig{
+	registerLive(ctx, mux, &bus, src, nil, LiveConfig{
 		WSURL:            "ws" + strings.TrimPrefix(wsServer.URL, "http"),
 		SubscriptionsURL: helix.URL,
 		KeepaliveGrace:   2 * time.Second,
@@ -278,5 +280,118 @@ func TestRegisterLiveStreamsMessagesModerationAndStatus(t *testing.T) {
 	}
 	if st := getStatus(); st.State != "disconnected" || st.Channel != "" {
 		t.Fatalf("status after logout = %+v, want disconnected", st)
+	}
+}
+
+func TestRegisterLivePersistsHistorySoftDeletesAndFiltersBots(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "live.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var bus events.Bus
+	ch, stop := bus.Subscribe()
+	defer stop()
+	mux := http.NewServeMux()
+	svc := Register(t.Context(), mux, db, &bus)
+	m := &liveManager{
+		ctx:     t.Context(),
+		bus:     &bus,
+		history: svc.History(),
+		bots:    svc.Bots(),
+	}
+
+	// Normal message is persisted and broadcast.
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.message",
+		Timestamp:        "2026-12-30T18:00:01Z",
+		Event: json.RawMessage(`{
+			"chatter_user_login": "alice",
+			"chatter_user_name": "Alice",
+			"message_id": "live-1",
+			"message": {"text": "hi"}
+		}`),
+	})
+	// Bot message is persisted but suppressed from SSE bus.
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.message",
+		Timestamp:        "2026-12-30T18:00:02Z",
+		Event: json.RawMessage(`{
+			"chatter_user_login": "nightbot",
+			"chatter_user_name": "Nightbot",
+			"message_id": "live-bot",
+			"message": {"text": "auto"}
+		}`),
+	})
+	// Second user message for clear_user_messages and third for clear.
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.message",
+		Timestamp:        "2026-12-30T18:00:03Z",
+		Event: json.RawMessage(`{
+			"chatter_user_login": "bob",
+			"chatter_user_name": "Bob",
+			"message_id": "live-bob",
+			"message": {"text": "bob msg"}
+		}`),
+	})
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.message",
+		Timestamp:        "2026-12-30T18:00:04Z",
+		Event: json.RawMessage(`{
+			"chatter_user_login": "cara",
+			"chatter_user_name": "Cara",
+			"message_id": "live-cara",
+			"message": {"text": "cara msg"}
+		}`),
+	})
+
+	// Expect only alice, bob, cara on bus (no nightbot).
+	var seen []string
+	for range 3 {
+		ev := <-ch
+		var msg Message
+		if err := json.Unmarshal([]byte(ev.Data), &msg); err != nil {
+			t.Fatal(err)
+		}
+		seen = append(seen, msg.ID)
+	}
+	if !slices.Equal(seen, []string{"live-1", "live-bob", "live-cara"}) {
+		t.Fatalf("broadcast ids = %v, want [live-1 live-bob live-cara]", seen)
+	}
+
+	// Single delete and user clear mark rows deleted without removing them.
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.message_delete",
+		Event:            json.RawMessage(`{"message_id":"live-1"}`),
+	})
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.clear_user_messages",
+		Event:            json.RawMessage(`{"target_user_login":"Bob"}`),
+	})
+	page, err := svc.History().Query(t.Context(), HistoryQuery{IncludeBots: true, IncludeDeleted: false, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.Messages[0].ID != "live-cara" || page.Messages[1].ID != "live-bot" {
+		t.Fatalf("remaining non-deleted = %+v", page)
+	}
+
+	// Chat clear soft-marks everything remaining.
+	m.handleNotification(twitch.Notification{
+		SubscriptionType: "channel.chat.clear",
+		Event:            json.RawMessage(`{}`),
+	})
+	all, err := svc.History().Query(t.Context(), HistoryQuery{IncludeBots: true, IncludeDeleted: true, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.Total != 4 {
+		t.Fatalf("total rows = %d, want 4", all.Total)
+	}
+	for _, msg := range all.Messages {
+		if !msg.Deleted {
+			t.Errorf("expected msg %s to be soft-deleted after clear", msg.ID)
+		}
 	}
 }

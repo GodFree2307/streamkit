@@ -74,10 +74,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `chat_messages` table with indexes on `(timestamp)` and `(login)`; `bot_filter` setting; no new Twitch scopes.
 - **Depends on:** 1.2
 - **Deliverables:**
-  - [ ] Add migration creating `chat_messages` table with retention policy (max age / max rows) and manual clear action.
-  - [ ] Persist incoming chat messages and moderation markers before broadcasting; backfill recent messages on overlay connect (configurable count).
-  - [ ] Add dashboard History tab with text search, author/event-type filter, and clear button.
-  - [ ] Implement shared global bot ignore list (built-in common bots + custom user nicknames) exposed via helper API for overlays, credits, stats, and achievements.
+  - [x] Add migration creating `chat_messages` table with `10,000`-message retention cap and manual clear action.
+  - [x] Persist incoming chat messages and soft-delete moderation flags before broadcasting; keep overlay reload clean (no backfill).
+  - [x] Add dashboard History tab with text search, author/event-type filter, and clear button.
+  - [x] Implement shared global bot ignore list (built-in common bots + custom user nicknames) exposed via helper API for overlays, credits, stats, and achievements.
 - **Done when:** Messages survive server restarts, search filters accurately, clear removes stored rows, and listed bots are excluded cleanly from filtered views.
 
 ### 1.4 Multi-Screen Chat Overlays, Themes & Custom Templates

@@ -362,3 +362,72 @@ func TestMultipleOverlaysReceiveDemoDeleteAndClear(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryAndBotsEndpointsEnforceHostAndOrigin(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+	for _, tc := range []struct {
+		method, url, origin, body string
+		want                      int
+	}{
+		{http.MethodGet, "http://example.org/chat/history", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://example.org/settings/bots", "", "", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/chat/history", "https://example.org", "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/settings/bots", "https://example.org", `{"useDefaults":true}`, http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/chat/history", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/settings/bots", "", "", http.StatusOK},
+		{http.MethodDelete, "http://" + address + "/chat/history", "http://" + address, "", http.StatusNoContent},
+		{http.MethodPut, "http://" + address + "/settings/bots", "http://" + address, `{"useDefaults":true,"disabledDefaults":[],"custom":["mybot"]}`, http.StatusOK},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
+
+func TestDemoPersistedInHistoryAndFilteredByBots(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+
+	post := func(path, method, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "http://"+address+path, strings.NewReader(body))
+		req.Header.Set("Origin", "http://"+address)
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		return w
+	}
+
+	if w := post("/settings/bots", http.MethodPut, `{"useDefaults":true,"disabledDefaults":[],"custom":["custombot"]}`); w.Code != http.StatusOK {
+		t.Fatalf("save bots status = %d: %s", w.Code, w.Body.String())
+	}
+	if w := post("/demo", http.MethodPost, `{"author":"CustomBot","text":"hidden"}`); w.Code != http.StatusNoContent {
+		t.Fatalf("bot demo status = %d: %s", w.Code, w.Body.String())
+	}
+	if w := post("/demo", http.MethodPost, `{"author":"Host","text":"Привет мир"}`); w.Code != http.StatusNoContent {
+		t.Fatalf("host demo status = %d: %s", w.Code, w.Body.String())
+	}
+
+	hw := httptest.NewRecorder()
+	server.ServeHTTP(hw, httptest.NewRequest(http.MethodGet, "http://"+address+"/chat/history", nil))
+	var page chat.HistoryPage
+	if err := json.Unmarshal(hw.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || page.Messages[0].Author != "Host" {
+		t.Fatalf("history without bots = %+v", page)
+	}
+
+	hw = httptest.NewRecorder()
+	server.ServeHTTP(hw, httptest.NewRequest(http.MethodGet, "http://"+address+"/chat/history?includeBots=true", nil))
+	if err := json.Unmarshal(hw.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.Messages[1].Author != "CustomBot" || !page.Messages[1].IsBot {
+		t.Fatalf("history with bots = %+v", page)
+	}
+}
