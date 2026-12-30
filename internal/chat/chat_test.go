@@ -18,7 +18,7 @@ func TestDemoDefaultPublishesStructuredMessage(t *testing.T) {
 	sub, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	Register(t.Context(), mux, nil, &bus)
+	Register(t.Context(), mux, nil, &bus, Options{})
 
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", nil))
@@ -46,7 +46,7 @@ func TestDemoCustomPayloadSupportsMultilineAndMarkupText(t *testing.T) {
 	sub, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	Register(t.Context(), mux, nil, &bus)
+	Register(t.Context(), mux, nil, &bus, Options{})
 
 	body := `{"author":"Alice","color":"#FF9900","kind":"action","text":"line 1\n<b>bold</b><script>alert(1)</script>"}`
 	w := httptest.NewRecorder()
@@ -68,7 +68,7 @@ func TestDemoCustomPayloadSupportsMultilineAndMarkupText(t *testing.T) {
 func TestDemoRejectsInvalidPayloads(t *testing.T) {
 	var bus events.Bus
 	mux := http.NewServeMux()
-	Register(t.Context(), mux, nil, &bus)
+	Register(t.Context(), mux, nil, &bus, Options{})
 
 	cases := []struct {
 		name string
@@ -98,7 +98,7 @@ func TestDemoRejectsInvalidPayloads(t *testing.T) {
 	}
 }
 
-func TestDemoPersistsHistoryAndSuppressesFilteredBots(t *testing.T) {
+func TestDemoPersistsHistoryAndTagsFilteredBots(t *testing.T) {
 	db, err := storage.Open(filepath.Join(t.TempDir(), "chat.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -108,9 +108,9 @@ func TestDemoPersistsHistoryAndSuppressesFilteredBots(t *testing.T) {
 	sub, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	Register(t.Context(), mux, db, &bus)
+	Register(t.Context(), mux, db, &bus, Options{})
 
-	// Filtered default bot message is persisted to SQLite but suppressed from SSE bus.
+	// Filtered default bot message is persisted to SQLite and broadcast with isBot=true for per-screen filtering.
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", strings.NewReader(`{"author":"Nightbot","text":"bot ping"}`)))
 	if w.Code != http.StatusNoContent {
@@ -118,11 +118,18 @@ func TestDemoPersistsHistoryAndSuppressesFilteredBots(t *testing.T) {
 	}
 	select {
 	case ev := <-sub:
-		t.Fatalf("filtered bot message should not broadcast, got %+v", ev)
-	default:
+		var msg Message
+		if err := json.Unmarshal([]byte(ev.Data), &msg); err != nil {
+			t.Fatal(err)
+		}
+		if msg.Author != "Nightbot" || !msg.IsBot {
+			t.Fatalf("expected bot message tagged isBot=true, got %+v", msg)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("bot message did not broadcast")
 	}
 
-	// Normal message both persists and broadcasts.
+	// Normal message persists and broadcasts with isBot=false.
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", strings.NewReader(`{"author":"Viewer","text":"hello"}`)))
 	if w.Code != http.StatusNoContent {
@@ -134,7 +141,7 @@ func TestDemoPersistsHistoryAndSuppressesFilteredBots(t *testing.T) {
 		if err := json.Unmarshal([]byte(ev.Data), &msg); err != nil {
 			t.Fatal(err)
 		}
-		if msg.Author != "Viewer" || msg.Text != "hello" {
+		if msg.Author != "Viewer" || msg.Text != "hello" || msg.IsBot {
 			t.Fatalf("unexpected broadcast msg: %+v", msg)
 		}
 	case <-time.After(time.Second):

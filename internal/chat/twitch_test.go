@@ -294,7 +294,7 @@ func TestRegisterLivePersistsHistorySoftDeletesAndFiltersBots(t *testing.T) {
 	ch, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	svc := Register(t.Context(), mux, db, &bus)
+	svc := Register(t.Context(), mux, db, &bus, Options{})
 	m := &liveManager{
 		ctx:     t.Context(),
 		bus:     &bus,
@@ -313,7 +313,7 @@ func TestRegisterLivePersistsHistorySoftDeletesAndFiltersBots(t *testing.T) {
 			"message": {"text": "hi"}
 		}`),
 	})
-	// Bot message is persisted but suppressed from SSE bus.
+	// Bot message is persisted and broadcast with isBot=true for per-screen filtering.
 	m.handleNotification(twitch.Notification{
 		SubscriptionType: "channel.chat.message",
 		Timestamp:        "2026-12-30T18:00:02Z",
@@ -346,18 +346,24 @@ func TestRegisterLivePersistsHistorySoftDeletesAndFiltersBots(t *testing.T) {
 		}`),
 	})
 
-	// Expect only alice, bob, cara on bus (no nightbot).
+	// Expect all 4 messages on bus with only live-bot tagged isBot=true.
 	var seen []string
-	for range 3 {
+	for range 4 {
 		ev := <-ch
 		var msg Message
 		if err := json.Unmarshal([]byte(ev.Data), &msg); err != nil {
 			t.Fatal(err)
 		}
+		if msg.ID == "live-bot" && !msg.IsBot {
+			t.Fatalf("expected live-bot to have isBot=true: %+v", msg)
+		}
+		if msg.ID != "live-bot" && msg.IsBot {
+			t.Fatalf("unexpected isBot=true on %+v", msg)
+		}
 		seen = append(seen, msg.ID)
 	}
-	if !slices.Equal(seen, []string{"live-1", "live-bob", "live-cara"}) {
-		t.Fatalf("broadcast ids = %v, want [live-1 live-bob live-cara]", seen)
+	if !slices.Equal(seen, []string{"live-1", "live-bot", "live-bob", "live-cara"}) {
+		t.Fatalf("broadcast ids = %v, want [live-1 live-bot live-bob live-cara]", seen)
 	}
 
 	// Single delete and user clear mark rows deleted without removing them.

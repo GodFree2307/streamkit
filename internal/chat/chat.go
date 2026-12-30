@@ -54,6 +54,7 @@ type Message struct {
 	ReplyTo   *Reply   `json:"replyTo,omitempty"`
 	Timestamp string   `json:"timestamp"`
 	Kind      string   `json:"kind"`
+	IsBot     bool     `json:"isBot,omitempty"`
 }
 
 type demoRequest struct {
@@ -75,9 +76,15 @@ type Status struct {
 	LastError      string `json:"lastError,omitempty"`
 }
 
+type Options struct {
+	OverlayHTML []byte
+	ThemeExists func(string) bool
+}
+
 type Service struct {
 	history *HistoryStore
 	bots    *BotFilter
+	screens *ScreenStore
 }
 
 func (s *Service) History() *HistoryStore {
@@ -92,6 +99,13 @@ func (s *Service) Bots() *BotFilter {
 		return nil
 	}
 	return s.bots
+}
+
+func (s *Service) Screens() *ScreenStore {
+	if s == nil {
+		return nil
+	}
+	return s.screens
 }
 
 // Publish marshals a structured chat message and broadcasts it on the "chat" topic.
@@ -135,10 +149,14 @@ func PublishStatus(bus *events.Bus, st Status) error {
 	return nil
 }
 
-func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, bus *events.Bus) *Service {
-	var history *HistoryStore
+func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, bus *events.Bus, opts Options) *Service {
+	var (
+		history *HistoryStore
+		screens *ScreenStore
+	)
 	if db != nil {
 		history = NewHistoryStore(db, DefaultHistoryLimit)
+		screens = NewScreenStore(db, bus, opts.ThemeExists)
 	}
 	bots, _ := NewBotFilter(ctx, db)
 	mux.HandleFunc("POST /demo", func(w http.ResponseWriter, r *http.Request) {
@@ -161,6 +179,7 @@ func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, bus *events.B
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		msg.IsBot = bots.IsBotMessage(msg)
 		// Persist before publishing so history stays consistent with broadcast order.
 		if history != nil {
 			if err := history.Save(r.Context(), msg); err != nil {
@@ -168,19 +187,21 @@ func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, bus *events.B
 				return
 			}
 		}
-		if bots == nil || !bots.IsBotMessage(msg) {
-			if err := Publish(bus, msg); err != nil {
-				http.Error(w, "Could not publish demo message", http.StatusInternalServerError)
-				return
-			}
+		// Always publish tagged with isBot so individual chat screens apply their own hideBots setting.
+		if err := Publish(bus, msg); err != nil {
+			http.Error(w, "Could not publish demo message", http.StatusInternalServerError)
+			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	if history != nil {
 		registerHistoryRoutes(mux, history, bots)
 	}
+	if screens != nil {
+		registerScreenRoutes(mux, screens, opts.OverlayHTML)
+	}
 	registerBotRoutes(mux, bots)
-	return &Service{history: history, bots: bots}
+	return &Service{history: history, bots: bots, screens: screens}
 }
 
 func buildDemoMessage(req demoRequest) (Message, error) {

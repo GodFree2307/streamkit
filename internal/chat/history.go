@@ -20,7 +20,6 @@ type HistoryMessage struct {
 	Message
 	Seq     int64 `json:"seq"`
 	Deleted bool  `json:"deleted"`
-	IsBot   bool  `json:"isBot"`
 }
 
 type HistoryQuery struct {
