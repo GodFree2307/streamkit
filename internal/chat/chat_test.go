@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 )
 
 func TestDemoDefaultPublishesStructuredMessage(t *testing.T) {
@@ -16,7 +18,7 @@ func TestDemoDefaultPublishesStructuredMessage(t *testing.T) {
 	sub, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	Register(mux, &bus)
+	Register(t.Context(), mux, nil, &bus)
 
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", nil))
@@ -44,7 +46,7 @@ func TestDemoCustomPayloadSupportsMultilineAndMarkupText(t *testing.T) {
 	sub, stop := bus.Subscribe()
 	defer stop()
 	mux := http.NewServeMux()
-	Register(mux, &bus)
+	Register(t.Context(), mux, nil, &bus)
 
 	body := `{"author":"Alice","color":"#FF9900","kind":"action","text":"line 1\n<b>bold</b><script>alert(1)</script>"}`
 	w := httptest.NewRecorder()
@@ -66,7 +68,7 @@ func TestDemoCustomPayloadSupportsMultilineAndMarkupText(t *testing.T) {
 func TestDemoRejectsInvalidPayloads(t *testing.T) {
 	var bus events.Bus
 	mux := http.NewServeMux()
-	Register(mux, &bus)
+	Register(t.Context(), mux, nil, &bus)
 
 	cases := []struct {
 		name string
@@ -93,5 +95,69 @@ func TestDemoRejectsInvalidPayloads(t *testing.T) {
 				t.Fatalf("status = %d, want 400 (body: %s)", w.Code, w.Body.String())
 			}
 		})
+	}
+}
+
+func TestDemoPersistsHistoryAndSuppressesFilteredBots(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "chat.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var bus events.Bus
+	sub, stop := bus.Subscribe()
+	defer stop()
+	mux := http.NewServeMux()
+	Register(t.Context(), mux, db, &bus)
+
+	// Filtered default bot message is persisted to SQLite but suppressed from SSE bus.
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", strings.NewReader(`{"author":"Nightbot","text":"bot ping"}`)))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("bot demo status = %d, body = %s", w.Code, w.Body.String())
+	}
+	select {
+	case ev := <-sub:
+		t.Fatalf("filtered bot message should not broadcast, got %+v", ev)
+	default:
+	}
+
+	// Normal message both persists and broadcasts.
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/demo", strings.NewReader(`{"author":"Viewer","text":"hello"}`)))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("viewer demo status = %d, body = %s", w.Code, w.Body.String())
+	}
+	select {
+	case ev := <-sub:
+		var msg Message
+		if err := json.Unmarshal([]byte(ev.Data), &msg); err != nil {
+			t.Fatal(err)
+		}
+		if msg.Author != "Viewer" || msg.Text != "hello" {
+			t.Fatalf("unexpected broadcast msg: %+v", msg)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("viewer message did not broadcast")
+	}
+
+	// Default history excludes bots; includeBots=true shows both with isBot set.
+	hw := httptest.NewRecorder()
+	mux.ServeHTTP(hw, httptest.NewRequest(http.MethodGet, "/chat/history", nil))
+	var page HistoryPage
+	if err := json.Unmarshal(hw.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || page.Messages[0].Author != "Viewer" {
+		t.Fatalf("history without bots = %+v", page)
+	}
+
+	hw = httptest.NewRecorder()
+	mux.ServeHTTP(hw, httptest.NewRequest(http.MethodGet, "/chat/history?includeBots=true", nil))
+	if err := json.Unmarshal(hw.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.Messages[1].Author != "Nightbot" || !page.Messages[1].IsBot {
+		t.Fatalf("history with bots = %+v", page)
 	}
 }

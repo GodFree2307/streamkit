@@ -22,6 +22,26 @@ var baseMigrations = []Migration{
 		Version: 1,
 		SQL:     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 	},
+	{
+		Version: 2,
+		SQL: `CREATE TABLE IF NOT EXISTS chat_messages (
+			seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+			id          TEXT NOT NULL UNIQUE,
+			source      TEXT NOT NULL,
+			author      TEXT NOT NULL,
+			login       TEXT NOT NULL DEFAULT '',
+			color       TEXT NOT NULL DEFAULT '',
+			badges_json TEXT NOT NULL DEFAULT '[]',
+			text        TEXT NOT NULL,
+			emotes_json TEXT NOT NULL DEFAULT '[]',
+			reply_json  TEXT NOT NULL DEFAULT '',
+			timestamp   TEXT NOT NULL,
+			kind        TEXT NOT NULL,
+			deleted     INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE INDEX IF NOT EXISTS idx_chat_messages_timestamp ON chat_messages (timestamp DESC, seq DESC);
+		CREATE INDEX IF NOT EXISTS idx_chat_messages_login ON chat_messages (login);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

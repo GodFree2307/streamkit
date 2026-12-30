@@ -24,19 +24,157 @@ li { margin: 8px 0; }
 code { overflow-wrap: anywhere; }
 details { margin-bottom: 18px; }
 p { margin: 0 0 16px; color: #c3becd; }
-.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tab {
+  min-height: 44px;
+  padding: 8px 18px;
+  background: #191820;
+  color: #c3becd;
+  border: 1px solid #30303a;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.tab:hover { background: #23212d; color: #f2eff8; }
+.tab[aria-selected="true"] {
+  background: #abf2d0;
+  color: #111914;
+  border-color: #abf2d0;
+}
 input, select, textarea, button { min-height: 44px; font: inherit; border: 1px solid #44414e; border-radius: 8px; }
 input, select, textarea { min-width: 0; padding: 8px 12px; background: #101014; color: inherit; }
 input { flex: 1 1 230px; }
 input[type="color"] { flex: 0 0 60px; padding: 4px; cursor: pointer; }
-select { flex: 0 1 160px; }
+input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: #abf2d0;
+  cursor: pointer;
+}
+select { flex: 0 1 180px; }
 textarea { width: 100%; resize: vertical; }
 .custom-demo { margin-top: 16px; }
 .custom-demo .row { margin-bottom: 10px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; font-size: .875rem; color: #c3becd; }
+.checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: #e4e0ec;
+  cursor: pointer;
+  user-select: none;
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px 14px;
+  margin: 10px 0 16px;
+  padding: 12px;
+  background: #101014;
+  border: 1px solid #30303a;
+  border-radius: 10px;
+}
+.check-grid.is-disabled { opacity: .55; }
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0 16px;
+  padding: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  background: #24222c;
+  border: 1px solid #44414e;
+  border-radius: 999px;
+  font-size: .875rem;
+}
+.chip button {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  background: transparent;
+  color: #f2eff8;
+  border: none;
+  border-radius: 999px;
+}
+.chip button:hover { background: #3b3847; }
 button { padding: 8px 16px; background: #abf2d0; color: #111914; font-weight: 650; cursor: pointer; }
 button:hover { background: #c4f8de; }
 button:disabled { opacity: .65; cursor: wait; }
+.button-secondary { background: #262430; color: #f2eff8; }
+.button-secondary:hover { background: #322f3f; }
+.button-danger { background: #3c1f28; color: #ffd7df; border-color: #6b3140; }
+.button-danger:hover { background: #4d2732; }
+.button-danger.is-confirm { background: #a8324c; color: #fff; border-color: #d4526e; }
+.options-row { margin: 10px 0; gap: 18px; }
+.meta { margin: 6px 0 12px; font-size: .875rem; color: #b4aec0; }
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history-item {
+  padding: 12px 14px;
+  background: #101014;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.history-item.is-deleted { opacity: .72; border-style: dashed; border-color: #6b3140; }
+.history-item.kind-system { border-color: #53466d; }
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+  font-size: .875rem;
+}
+.history-time { color: #9c95a9; font-variant-numeric: tabular-nums; }
+.history-author { color: #abf2d0; }
+.history-item.kind-system .history-author { color: #c9a8ff; }
+.history-login { color: #9c95a9; }
+.history-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: #24222c;
+  color: #d8d2e2;
+  border: 1px solid #44414e;
+}
+.history-badge.is-bot { background: #1e2d3f; color: #9fd0ff; border-color: #355275; }
+.history-badge.is-deleted { background: #3c1f28; color: #ffb3c4; border-color: #6b3140; }
+.history-reply {
+  margin-bottom: 4px;
+  font-size: .8125rem;
+  color: #b4aec0;
+  white-space: pre-wrap;
+}
+.history-text { white-space: pre-wrap; }
+.history-item.kind-action .history-text { font-style: italic; }
+.history-empty {
+  padding: 20px;
+  text-align: center;
+  color: #9c95a9;
+  background: #101014;
+  border: 1px dashed #30303a;
+  border-radius: 12px;
+}
+.history-actions { margin-top: 14px; }
 :focus-visible { outline: 2px solid #c9a8ff; outline-offset: 3px; }
 iframe {
   display: block;
@@ -54,77 +192,143 @@ iframe {
     <span class="wordmark">Open Stream Dashboard</span>
     <h1>Чат для OBS</h1>
   </header>
-  <section aria-labelledby="twitch-title">
-    <h2 id="twitch-title">Twitch</h2>
-    <p>Вход подключает живой чат вашего канала к оверлею. Для проверки без эфира используйте тестовое сообщение ниже.</p>
-    <form id="twitch-login" method="post" action="/twitch/login" hidden>
-      <details id="help">
-        <summary>Первый вход · где взять Client ID?</summary>
-        <ol>
-          <li>Откройте <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоль Twitch</a> и войдите как стример. Если потребуется, включите двухфакторную аутентификацию.</li>
-          <li>Нажмите <b>Register Your Application</b>. Придумайте уникальное имя, например Open Stream Dashboard и ваш ник.</li>
-          <li>В <b>OAuth Redirect URLs</b> вставьте <code>http://localhost:8787/twitch/callback</code> и нажмите <b>Add</b>.</li>
-          <li>Выберите категорию <b>Application Integration</b> и тип <b>Public</b>. Нажмите <b>Create</b>, затем <b>Manage</b>.</li>
-          <li>Скопируйте <b>Client ID</b> в поле ниже. Секрет и пароль сюда вводить нельзя.</li>
-        </ol>
-      </details>
-      <label for="client-id">Client ID приложения Twitch</label>
-      <div class="row">
-        <input id="client-id" name="clientId" required pattern="[a-zA-Z0-9]{10,64}" maxlength="64" autocomplete="off" spellcheck="false">
-        <button type="submit">Войти через Twitch</button>
-      </div>
-    </form>
-    <form id="twitch-logout" method="post" action="/twitch/logout" hidden>
-      <button type="submit">Отключить Twitch</button>
-    </form>
-    <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
-    <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
-  </section>
-  <section>
-    <h2><label for="overlay-url">URL оверлея</label></h2>
-    <p>В OBS добавьте источник «Браузер» и вставьте этот адрес в поле URL.</p>
-    <div class="row">
-      <input id="overlay-url" type="url" readonly>
-      <button id="copy" type="button">Скопировать URL</button>
-    </div>
-    <p id="copy-status" class="status" role="status"></p>
-  </section>
-  <section>
-    <h2>Настройки чата</h2>
-    <form id="settings">
-      <label for="font-size">Размер шрифта (12–64 пикселя)</label>
-      <div class="row">
-        <input id="font-size" name="fontSize" type="number" min="12" max="64" step="1" value="20" required disabled>
-        <button type="submit" disabled>Сохранить</button>
-      </div>
-    </form>
-    <p id="settings-status" class="status" role="status"></p>
-  </section>
-  <section>
-    <h2>Предпросмотр</h2>
-    <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
-    <button id="demo" type="button">Отправить тестовое сообщение</button>
-    <details class="custom-demo">
-      <summary>Свой текст для проверки</summary>
-      <form id="custom-demo">
+  <div class="tabs" role="tablist" aria-label="Разделы панели">
+    <button id="tab-overview" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Оверлей и настройки</button>
+    <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
+  </div>
+  <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <section aria-labelledby="twitch-title">
+      <h2 id="twitch-title">Twitch</h2>
+      <p>Вход подключает живой чат вашего канала к оверлею. Для проверки без эфира используйте тестовое сообщение ниже.</p>
+      <form id="twitch-login" method="post" action="/twitch/login" hidden>
+        <details id="help">
+          <summary>Первый вход · где взять Client ID?</summary>
+          <ol>
+            <li>Откройте <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоль Twitch</a> и войдите как стример. Если потребуется, включите двухфакторную аутентификацию.</li>
+            <li>Нажмите <b>Register Your Application</b>. Придумайте уникальное имя, например Open Stream Dashboard и ваш ник.</li>
+            <li>В <b>OAuth Redirect URLs</b> вставьте <code>http://localhost:8787/twitch/callback</code> и нажмите <b>Add</b>.</li>
+            <li>Выберите категорию <b>Application Integration</b> и тип <b>Public</b>. Нажмите <b>Create</b>, затем <b>Manage</b>.</li>
+            <li>Скопируйте <b>Client ID</b> в поле ниже. Секрет и пароль сюда вводить нельзя.</li>
+          </ol>
+        </details>
+        <label for="client-id">Client ID приложения Twitch</label>
         <div class="row">
-          <input id="demo-author" name="author" maxlength="40" placeholder="Demo" aria-label="Имя автора">
-          <input id="demo-color" name="color" type="color" value="#abf2d0" aria-label="Цвет ника">
-          <select id="demo-kind" name="kind" aria-label="Тип сообщения">
+          <input id="client-id" name="clientId" required pattern="[a-zA-Z0-9]{10,64}" maxlength="64" autocomplete="off" spellcheck="false">
+          <button type="submit">Войти через Twitch</button>
+        </div>
+      </form>
+      <form id="twitch-logout" method="post" action="/twitch/logout" hidden>
+        <button type="submit">Отключить Twitch</button>
+      </form>
+      <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
+      <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
+    </section>
+    <section>
+      <h2><label for="overlay-url">URL оверлея</label></h2>
+      <p>В OBS добавьте источник «Браузер» и вставьте этот адрес в поле URL.</p>
+      <div class="row">
+        <input id="overlay-url" type="url" readonly>
+        <button id="copy" type="button">Скопировать URL</button>
+      </div>
+      <p id="copy-status" class="status" role="status"></p>
+    </section>
+    <section>
+      <h2>Настройки чата</h2>
+      <form id="settings">
+        <label for="font-size">Размер шрифта (12–64 пикселя)</label>
+        <div class="row">
+          <input id="font-size" name="fontSize" type="number" min="12" max="64" step="1" value="20" required disabled>
+          <button type="submit" disabled>Сохранить</button>
+        </div>
+      </form>
+      <p id="settings-status" class="status" role="status"></p>
+    </section>
+    <section id="bots-section" aria-labelledby="bots-title">
+      <h2 id="bots-title">Фильтр ботов</h2>
+      <p>Сообщения активных ботов сохраняются в локальной истории, но не попадают в живой оверлей и скрыты в истории по умолчанию.</p>
+      <form id="bots-form">
+        <label class="checkbox-row">
+          <input id="bots-use-defaults" type="checkbox" checked>
+          Использовать встроенный список ботов
+        </label>
+        <div id="bots-defaults-list" class="check-grid" aria-label="Встроенные боты"></div>
+        <label class="field" for="bots-custom-input">Добавить своего бота (логин без @, латиница, цифры, _ и -)</label>
+        <div class="row">
+          <input id="bots-custom-input" type="text" maxlength="41" autocomplete="off" spellcheck="false" placeholder="my_helper_bot">
+          <button id="bots-add" class="button-secondary" type="button">Добавить</button>
+        </div>
+        <ul id="bots-custom-list" class="chip-list" aria-label="Пользовательские боты"></ul>
+        <div class="row">
+          <button id="bots-save" type="submit" disabled>Сохранить фильтр ботов</button>
+        </div>
+      </form>
+      <p id="bots-status" class="status" role="status"></p>
+    </section>
+    <section>
+      <h2>Предпросмотр</h2>
+      <iframe src="/chat.html" title="Предпросмотр оверлея чата"></iframe>
+      <button id="demo" type="button">Отправить тестовое сообщение</button>
+      <details class="custom-demo">
+        <summary>Свой текст для проверки</summary>
+        <form id="custom-demo">
+          <div class="row">
+            <input id="demo-author" name="author" maxlength="40" placeholder="Demo" aria-label="Имя автора">
+            <input id="demo-color" name="color" type="color" value="#abf2d0" aria-label="Цвет ника">
+            <select id="demo-kind" name="kind" aria-label="Тип сообщения">
+              <option value="chat">Обычное</option>
+              <option value="action">Действие (/me)</option>
+              <option value="system">Системное</option>
+            </select>
+          </div>
+          <label class="field" for="demo-text">
+            Текст сообщения (поддерживаются переносы строк)
+            <textarea id="demo-text" name="text" rows="3" maxlength="500" placeholder="Привет, чат!"></textarea>
+          </label>
+          <button id="custom-demo-send" type="submit">Отправить свой тест</button>
+        </form>
+      </details>
+      <p id="demo-status" class="status" role="status"></p>
+    </section>
+  </div>
+  <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">История чата</h2>
+      <p>Локально хранятся последние 10 000 сообщений. Удалённые сообщения помечаются флагом «удалено» и остаются в истории.</p>
+      <form id="history-filters">
+        <div class="row">
+          <input id="history-q" type="search" placeholder="Поиск по тексту или автору" aria-label="Поиск по тексту или автору">
+          <input id="history-author" type="text" placeholder="Автор или @логин" aria-label="Фильтр по автору">
+          <select id="history-kind" aria-label="Тип сообщения">
+            <option value="">Все типы</option>
             <option value="chat">Обычное</option>
             <option value="action">Действие (/me)</option>
             <option value="system">Системное</option>
           </select>
         </div>
-        <label class="field" for="demo-text">
-          Текст сообщения (поддерживаются переносы строк)
-          <textarea id="demo-text" name="text" rows="3" maxlength="500" placeholder="Привет, чат!"></textarea>
-        </label>
-        <button id="custom-demo-send" type="submit">Отправить свой тест</button>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="history-include-bots" type="checkbox">
+            Показать ботов
+          </label>
+          <label class="checkbox-row">
+            <input id="history-include-deleted" type="checkbox" checked>
+            Показать удалённые
+          </label>
+        </div>
+        <div class="row">
+          <button id="history-search" type="submit">Найти</button>
+          <button id="history-refresh" class="button-secondary" type="button">Обновить</button>
+          <button id="history-clear" class="button-danger" type="button">Очистить историю</button>
+        </div>
       </form>
-    </details>
-    <p id="demo-status" class="status" role="status"></p>
-  </section>
+      <p id="history-status" class="status" role="status"></p>
+      <p id="history-meta" class="meta"></p>
+      <ul id="history-list" class="history-list" aria-live="polite"></ul>
+      <div class="history-actions">
+        <button id="history-more" class="button-secondary" type="button" hidden>Загрузить ещё</button>
+      </div>
+    </section>
+  </div>
 </main>
 <script src="/twitch.js"></script>
 <script>
@@ -187,6 +391,7 @@ demo.addEventListener('click', async () => {
     const response = await fetch('/demo', { method: 'POST' })
     if (!response.ok) throw new Error(response.status)
     demoStatus.textContent = 'Тестовое сообщение отправлено.'
+    window.dispatchEvent(new CustomEvent('osd:chat-changed'))
   } catch {
     demoStatus.textContent = 'Не удалось отправить сообщение. Попробуйте ещё раз.'
   } finally {
@@ -213,6 +418,7 @@ customDemo.addEventListener('submit', async event => {
     })
     if (!response.ok) throw new Error(response.status)
     demoStatus.textContent = 'Своё тестовое сообщение отправлено.'
+    window.dispatchEvent(new CustomEvent('osd:chat-changed'))
   } catch {
     demoStatus.textContent = 'Не удалось отправить сообщение. Проверьте поля и попробуйте ещё раз.'
   } finally {
@@ -250,7 +456,12 @@ fetch('/chat/status', { cache: 'no-store' }).then(response => {
 })
 
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || !event.data || event.data.type !== 'chat.status') return
+  if (event.origin !== location.origin || !event.data) return
+  if (event.data.type === 'chat.changed') {
+    window.dispatchEvent(new CustomEvent('osd:chat-changed'))
+    return
+  }
+  if (event.data.type !== 'chat.status') return
   try {
     renderChatStatus(JSON.parse(event.data.data))
   } catch {
@@ -258,4 +469,5 @@ window.addEventListener('message', event => {
   }
 })
 </script>
+<script src="/history.js"></script>
 </html>

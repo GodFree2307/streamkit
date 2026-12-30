@@ -1,7 +1,9 @@
 package chat
 
 import (
+	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -73,6 +75,25 @@ type Status struct {
 	LastError      string `json:"lastError,omitempty"`
 }
 
+type Service struct {
+	history *HistoryStore
+	bots    *BotFilter
+}
+
+func (s *Service) History() *HistoryStore {
+	if s == nil {
+		return nil
+	}
+	return s.history
+}
+
+func (s *Service) Bots() *BotFilter {
+	if s == nil {
+		return nil
+	}
+	return s.bots
+}
+
 // Publish marshals a structured chat message and broadcasts it on the "chat" topic.
 func Publish(bus *events.Bus, msg Message) error {
 	data, err := json.Marshal(msg)
@@ -114,7 +135,12 @@ func PublishStatus(bus *events.Bus, st Status) error {
 	return nil
 }
 
-func Register(mux *http.ServeMux, bus *events.Bus) {
+func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, bus *events.Bus) *Service {
+	var history *HistoryStore
+	if db != nil {
+		history = NewHistoryStore(db, DefaultHistoryLimit)
+	}
+	bots, _ := NewBotFilter(ctx, db)
 	mux.HandleFunc("POST /demo", func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
 		var req demoRequest
@@ -135,12 +161,26 @@ func Register(mux *http.ServeMux, bus *events.Bus) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if err := Publish(bus, msg); err != nil {
-			http.Error(w, "Could not publish demo message", http.StatusInternalServerError)
-			return
+		// Persist before publishing so history stays consistent with broadcast order.
+		if history != nil {
+			if err := history.Save(r.Context(), msg); err != nil {
+				http.Error(w, "Could not save demo message", http.StatusInternalServerError)
+				return
+			}
+		}
+		if bots == nil || !bots.IsBotMessage(msg) {
+			if err := Publish(bus, msg); err != nil {
+				http.Error(w, "Could not publish demo message", http.StatusInternalServerError)
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	if history != nil {
+		registerHistoryRoutes(mux, history, bots)
+	}
+	registerBotRoutes(mux, bots)
+	return &Service{history: history, bots: bots}
 }
 
 func buildDemoMessage(req demoRequest) (Message, error) {
