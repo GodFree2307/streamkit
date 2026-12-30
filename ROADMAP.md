@@ -88,10 +88,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `chat_screens` table; custom theme files under app data dir `themes/chat/<slug>`; no new Twitch scopes.
 - **Depends on:** 1.1, 1.3
 - **Deliverables:**
-  - [ ] Support multiple named chat screens, each with independent font size, line height, max visible lines, auto-fade timeout, role color highlight, badge/timestamp/channel-event toggles, and bot filter toggle.
-  - [ ] Ship built-in themes: Classic, Compact, Bubbles, and Single-line Horizontal Ticker.
-  - [ ] Add custom theme loader accepting a local folder or ZIP archive (strict validation against path traversal, symlinks, and archive bombs) with safe text-only event bridge API.
-  - [ ] Provide live preview selector and copyable per-screen OBS URL in `web/index.html`.
+  - [x] Support multiple named chat screens, each with independent font size, line height, max visible lines, auto-fade timeout, role color highlight, badge/timestamp/channel-event toggles, and bot filter toggle.
+  - [x] Ship built-in themes: Classic, Compact, Bubbles, and Single-line Horizontal Ticker.
+  - [x] Add custom theme loader accepting a local folder or ZIP archive (strict validation against path traversal, symlinks, and archive bombs) with safe text-only event bridge API.
+  - [x] Provide live preview selector and copyable per-screen OBS URL in `web/index.html`.
 - **Done when:** Two `/overlay/chat/<id>` screens display the same stream with distinct themes and settings simultaneously, and malformed ZIP uploads are rejected by tests.
 
 ### 1.5 Emotes & Animated GIF Rendering (Twitch, 7TV, BTTV, FFZ)

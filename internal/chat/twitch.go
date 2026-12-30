@@ -202,14 +202,13 @@ func (m *liveManager) handleNotification(n twitch.Notification) {
 		if err != nil {
 			return
 		}
+		msg.IsBot = m.bots.IsBotMessage(msg)
 		if m.history != nil {
 			if err := m.history.Save(m.ctx, msg); err != nil {
 				return
 			}
 		}
-		if m.bots == nil || !m.bots.IsBotMessage(msg) {
-			_ = Publish(m.bus, msg)
-		}
+		_ = Publish(m.bus, msg)
 	case "channel.chat.message_delete":
 		var ev struct {
 			MessageID string `json:"message_id"`

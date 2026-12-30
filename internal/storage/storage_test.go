@@ -47,11 +47,13 @@ func schemaVersion(t *testing.T, db *sql.DB) int {
 	return version
 }
 
-func assertChatMessagesSchema(t *testing.T, db *sql.DB) {
+func assertSchemaTables(t *testing.T, db *sql.DB) {
 	t.Helper()
 	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'chat_messages'`).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("chat_messages table count = %d, err = %v; want 1", count, err)
+	for _, tbl := range []string{"settings", "chat_messages", "chat_screens"} {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, tbl).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("%s table count = %d, err = %v; want 1", tbl, count, err)
+		}
 	}
 	for _, idx := range []string{"idx_chat_messages_timestamp", "idx_chat_messages_login"} {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, idx).Scan(&count); err != nil || count != 1 {
@@ -63,32 +65,32 @@ func assertChatMessagesSchema(t *testing.T, db *sql.DB) {
 func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 	ctx := context.Background()
 
-	// Fresh DB starts at schema version 2 with settings and chat_messages tables/indexes.
+	// Fresh DB starts at schema version 3 with settings, chat_messages (+ indexes), and chat_screens.
 	db, err := Open(filepath.Join(t.TempDir(), "fresh.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if got := schemaVersion(t, db); got != 2 {
-		t.Fatalf("fresh version = %d, want 2", got)
+	if got := schemaVersion(t, db); got != 3 {
+		t.Fatalf("fresh version = %d, want 3", got)
 	}
-	assertChatMessagesSchema(t, db)
+	assertSchemaTables(t, db)
 
-	// Sequential upgrade from v2 to v4.
-	v1ToV4 := append(append([]Migration{}, baseMigrations...),
-		Migration{Version: 3, SQL: `CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)`},
-		Migration{Version: 4, SQL: `INSERT INTO notes (body) VALUES ('hello')`},
+	// Sequential upgrade from v3 to v5.
+	v1ToV5 := append(append([]Migration{}, baseMigrations...),
+		Migration{Version: 4, SQL: `CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)`},
+		Migration{Version: 5, SQL: `INSERT INTO notes (body) VALUES ('hello')`},
 	)
-	if err := Migrate(ctx, db, v1ToV4); err != nil {
-		t.Fatalf("upgrade to v4 failed: %v", err)
+	if err := Migrate(ctx, db, v1ToV5); err != nil {
+		t.Fatalf("upgrade to v5 failed: %v", err)
 	}
-	if got := schemaVersion(t, db); got != 4 {
-		t.Fatalf("upgraded version = %d, want 4", got)
+	if got := schemaVersion(t, db); got != 5 {
+		t.Fatalf("upgraded version = %d, want 5", got)
 	}
 
-	// Re-running v1..v4 is idempotent and preserves rows without duplicating inserts.
-	if err := Migrate(ctx, db, v1ToV4); err != nil {
-		t.Fatalf("re-run v4 failed: %v", err)
+	// Re-running v1..v5 is idempotent and preserves rows without duplicating inserts.
+	if err := Migrate(ctx, db, v1ToV5); err != nil {
+		t.Fatalf("re-run v5 failed: %v", err)
 	}
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&count); err != nil || count != 1 {
@@ -96,22 +98,22 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 	}
 
 	// Failed migration rolls back schema version and DDL/DML changes.
-	v1ToV5Bad := append(append([]Migration{}, v1ToV4...), Migration{
-		Version: 5,
+	v1ToV6Bad := append(append([]Migration{}, v1ToV5...), Migration{
+		Version: 6,
 		SQL:     `INSERT INTO notes (body) VALUES ('partial'); INVALID SQL STATEMENT;`,
 	})
-	if err := Migrate(ctx, db, v1ToV5Bad); err == nil {
-		t.Fatal("expected error for invalid v5 SQL")
+	if err := Migrate(ctx, db, v1ToV6Bad); err == nil {
+		t.Fatal("expected error for invalid v6 SQL")
 	}
-	if got := schemaVersion(t, db); got != 4 {
-		t.Fatalf("version after failed v5 = %d, want 4", got)
+	if got := schemaVersion(t, db); got != 5 {
+		t.Fatalf("version after failed v6 = %d, want 5", got)
 	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("notes count after rollback = %d, err = %v; want 1", count, err)
 	}
 
 	// Downgrade is rejected.
-	if err := Migrate(ctx, db, v1ToV4[:3]); err == nil {
+	if err := Migrate(ctx, db, v1ToV5[:4]); err == nil {
 		t.Fatal("expected error when database version is newer than supported migrations")
 	}
 
@@ -126,8 +128,8 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 		}
 	}
 
-	// Legacy v0 and v1 databases keep existing rows and bump user_version to 2 on Open.
-	for _, initialVersion := range []int{0, 1} {
+	// Legacy v0, v1, and v2 databases keep existing rows and bump user_version to 3 on Open.
+	for _, initialVersion := range []int{0, 1, 2} {
 		legacyPath := filepath.Join(t.TempDir(), "legacy.db")
 		legacyDB, err := sql.Open("sqlite", legacyPath)
 		if err != nil {
@@ -138,8 +140,14 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 			legacyDB.Close()
 			t.Fatal(err)
 		}
+		if initialVersion >= 2 {
+			if _, err := legacyDB.Exec(baseMigrations[1].SQL); err != nil {
+				legacyDB.Close()
+				t.Fatal(err)
+			}
+		}
 		if initialVersion > 0 {
-			if _, err := legacyDB.Exec(`PRAGMA user_version = 1`); err != nil {
+			if _, err := legacyDB.Exec(map[int]string{1: `PRAGMA user_version = 1`, 2: `PRAGMA user_version = 2`}[initialVersion]); err != nil {
 				legacyDB.Close()
 				t.Fatal(err)
 			}
@@ -155,15 +163,15 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("open v%d DB failed: %v", initialVersion, err)
 		}
-		if got := schemaVersion(t, reopened); got != 2 {
+		if got := schemaVersion(t, reopened); got != 3 {
 			reopened.Close()
-			t.Fatalf("v%d migrated version = %d, want 2", initialVersion, got)
+			t.Fatalf("v%d migrated version = %d, want 3", initialVersion, got)
 		}
 		if val, err := Get(ctx, reopened, "fontSize"); err != nil || val != "24" {
 			reopened.Close()
 			t.Fatalf("v%d setting = %q, %v; want 24", initialVersion, val, err)
 		}
-		assertChatMessagesSchema(t, reopened)
+		assertSchemaTables(t, reopened)
 		reopened.Close()
 	}
 }

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"archive/zip"
 	"bufio"
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -429,5 +432,108 @@ func TestDemoPersistedInHistoryAndFilteredByBots(t *testing.T) {
 	}
 	if page.Total != 2 || page.Messages[1].Author != "CustomBot" || !page.Messages[1].IsBot {
 		t.Fatalf("history with bots = %+v", page)
+	}
+}
+
+func TestScreensAndThemesEnforceHostAndOrigin(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+	for _, tc := range []struct {
+		method, url, origin, body string
+		want                      int
+	}{
+		{http.MethodGet, "http://example.org/chat/screens", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://example.org/themes", "", "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/chat/screens", "https://example.org", `{"name":"X"}`, http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/chat/screens/default", "https://example.org", `{}`, http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/chat/screens/x", "https://example.org", "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/themes", "https://example.org", `{}`, http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/themes/x", "https://example.org", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/chat/screens", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/themes", "", "", http.StatusOK},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
+
+func TestCustomThemeZIPAssignServeAndDeleteResetsScreen(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+
+	var archive bytes.Buffer
+	zw := zip.NewWriter(&archive)
+	f, err := zw.Create("index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write([]byte(`<!doctype html><script src="/theme-bridge.js"></script><div id="out"></div>`))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var mp bytes.Buffer
+	mw := multipart.NewWriter(&mp)
+	_ = mw.WriteField("slug", "my-custom")
+	_ = mw.WriteField("name", "My Custom")
+	part, err := mw.CreateFormFile("file", "my-custom.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(archive.Bytes())
+	_ = mw.Close()
+
+	upReq := httptest.NewRequest(http.MethodPost, "http://"+address+"/themes", &mp)
+	upReq.Header.Set("Origin", "http://"+address)
+	upReq.Header.Set("Content-Type", mw.FormDataContentType())
+	uw := httptest.NewRecorder()
+	server.ServeHTTP(uw, upReq)
+	if uw.Code != http.StatusCreated {
+		t.Fatalf("upload theme status = %d: %s", uw.Code, uw.Body.String())
+	}
+
+	// Create screen using the custom theme.
+	scReq := httptest.NewRequest(http.MethodPost, "http://"+address+"/chat/screens", strings.NewReader(`{"id":"custom-scr","name":"Custom","theme":"my-custom","fontSize":24}`))
+	scReq.Header.Set("Origin", "http://"+address)
+	sw := httptest.NewRecorder()
+	server.ServeHTTP(sw, scReq)
+	if sw.Code != http.StatusCreated {
+		t.Fatalf("create screen status = %d: %s", sw.Code, sw.Body.String())
+	}
+
+	// Overlay and theme asset both serve cleanly (theme asset with strict CSP).
+	ovw := httptest.NewRecorder()
+	server.ServeHTTP(ovw, httptest.NewRequest(http.MethodGet, "http://"+address+"/overlay/chat/custom-scr", nil))
+	if ovw.Code != http.StatusOK || !strings.Contains(ovw.Body.String(), "EventSource") {
+		t.Fatalf("overlay status = %d", ovw.Code)
+	}
+	tw := httptest.NewRecorder()
+	server.ServeHTTP(tw, httptest.NewRequest(http.MethodGet, "http://"+address+"/themes/chat/my-custom/index.html", nil))
+	if tw.Code != http.StatusOK || !strings.Contains(tw.Header().Get("Content-Security-Policy"), "connect-src 'none'") {
+		t.Fatalf("theme asset status = %d csp=%q", tw.Code, tw.Header().Get("Content-Security-Policy"))
+	}
+
+	// Deleting custom theme resets screen back to classic.
+	delReq := httptest.NewRequest(http.MethodDelete, "http://"+address+"/themes/my-custom", nil)
+	delReq.Header.Set("Origin", "http://"+address)
+	dw := httptest.NewRecorder()
+	server.ServeHTTP(dw, delReq)
+	if dw.Code != http.StatusNoContent {
+		t.Fatalf("delete theme status = %d: %s", dw.Code, dw.Body.String())
+	}
+
+	gw := httptest.NewRecorder()
+	server.ServeHTTP(gw, httptest.NewRequest(http.MethodGet, "http://"+address+"/chat/screens/custom-scr", nil))
+	var sc chat.Screen
+	if err := json.Unmarshal(gw.Body.Bytes(), &sc); err != nil {
+		t.Fatal(err)
+	}
+	if sc.Theme != "classic" {
+		t.Fatalf("screen theme after delete = %q, want classic", sc.Theme)
 	}
 }
