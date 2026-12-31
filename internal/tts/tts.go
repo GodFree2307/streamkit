@@ -45,6 +45,7 @@ type Options struct {
 	WSURL                     string
 	SubscriptionsURL          string
 	AllowInsecureDownloadURLs bool
+	DisableRedemptionEventSub bool
 	Engines                   map[string]Engine
 	WatchdogPadding           time.Duration
 	Now                       func() time.Time
@@ -686,7 +687,7 @@ func (s *Service) stopRedemptions() {
 }
 
 func (s *Service) reconcileRedemptions() {
-	if s.auth == nil || s.ctx.Err() != nil {
+	if s.opts.DisableRedemptionEventSub || s.auth == nil || s.ctx.Err() != nil {
 		s.stopRedemptions()
 		return
 	}

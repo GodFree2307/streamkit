@@ -144,6 +144,59 @@ var baseMigrations = []Migration{
 			created_at TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 7,
+		SQL: `CREATE TABLE IF NOT EXISTS donation_providers (
+			provider      TEXT PRIMARY KEY,
+			enabled       INTEGER NOT NULL DEFAULT 0,
+			config_json   TEXT NOT NULL DEFAULT '{}',
+			secret_sealed TEXT NOT NULL DEFAULT '',
+			last_cursor   TEXT NOT NULL DEFAULT '',
+			updated_at    TEXT NOT NULL DEFAULT ''
+		);
+
+		CREATE TABLE IF NOT EXISTS donations (
+			id             TEXT PRIMARY KEY,
+			provider       TEXT NOT NULL,
+			external_id    TEXT NOT NULL,
+			donor_name     TEXT NOT NULL,
+			amount         REAL NOT NULL DEFAULT 0,
+			currency       TEXT NOT NULL DEFAULT 'RUB',
+			amount_base    REAL NOT NULL DEFAULT 0,
+			message        TEXT NOT NULL DEFAULT '',
+			is_gift        INTEGER NOT NULL DEFAULT 0,
+			gift_name      TEXT NOT NULL DEFAULT '',
+			gift_image_url TEXT NOT NULL DEFAULT '',
+			gift_price     REAL NOT NULL DEFAULT 0,
+			is_test        INTEGER NOT NULL DEFAULT 0,
+			excluded       INTEGER NOT NULL DEFAULT 0,
+			created_at     TEXT NOT NULL,
+			raw_json       TEXT NOT NULL DEFAULT '',
+			UNIQUE(provider, external_id)
+		);
+		CREATE INDEX IF NOT EXISTS idx_donations_created_at ON donations (created_at DESC);
+		CREATE INDEX IF NOT EXISTS idx_donations_provider ON donations (provider);
+
+		CREATE TABLE IF NOT EXISTS channel_events (
+			id           TEXT PRIMARY KEY,
+			provider     TEXT NOT NULL,
+			external_id  TEXT NOT NULL,
+			event_type   TEXT NOT NULL,
+			user_login   TEXT NOT NULL DEFAULT '',
+			user_name    TEXT NOT NULL DEFAULT '',
+			amount       TEXT NOT NULL DEFAULT '',
+			currency     TEXT NOT NULL DEFAULT '',
+			months       INTEGER NOT NULL DEFAULT 0,
+			viewers      INTEGER NOT NULL DEFAULT 0,
+			title        TEXT NOT NULL DEFAULT '',
+			message      TEXT NOT NULL DEFAULT '',
+			payload_json TEXT NOT NULL DEFAULT '',
+			is_test      INTEGER NOT NULL DEFAULT 0,
+			created_at   TEXT NOT NULL,
+			UNIQUE(provider, external_id)
+		);
+		CREATE INDEX IF NOT EXISTS idx_channel_events_created_at ON channel_events (created_at DESC);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

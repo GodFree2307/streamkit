@@ -26,6 +26,9 @@ const (
 	ScopeReadChat        = "user:read:chat"
 	ScopeWriteChat       = "user:write:chat"
 	ScopeReadRedemptions = "channel:read:redemptions"
+	ScopeReadFollowers   = "moderator:read:followers"
+	ScopeReadSubs        = "channel:read:subscriptions"
+	ScopeReadBits        = "bits:read"
 	scope                = ScopeReadChat
 	issuer               = "https://id.twitch.tv/oauth2"
 	clientKey            = "twitch.client"
@@ -42,6 +45,9 @@ var (
 	upgradeScopes   = map[string]bool{
 		ScopeWriteChat:       true,
 		ScopeReadRedemptions: true,
+		ScopeReadFollowers:   true,
+		ScopeReadSubs:        true,
+		ScopeReadBits:        true,
 	}
 )
 
@@ -308,14 +314,21 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 
 func (a *Auth) upgrade(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	requested := strings.TrimSpace(r.PostFormValue("scope"))
+	fields := strings.Fields(r.PostFormValue("scope"))
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !upgradeScopes[requested] || a.config.ClientID == "" {
+	if len(fields) == 0 || a.config.ClientID == "" {
 		a.back(w, r, "invalid")
 		return
 	}
-	seen := map[string]bool{ScopeReadChat: true, requested: true}
+	seen := map[string]bool{ScopeReadChat: true}
+	for _, s := range fields {
+		if !upgradeScopes[s] {
+			a.back(w, r, "invalid")
+			return
+		}
+		seen[s] = true
+	}
 	for _, s := range a.scopes {
 		if s != "" {
 			seen[s] = true

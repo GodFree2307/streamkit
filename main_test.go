@@ -687,3 +687,38 @@ func TestFaviconAndAppInfoUpdateCheck(t *testing.T) {
 		t.Fatalf("expected non-GitHub release URL to be rejected: %s", ew.Body.String())
 	}
 }
+
+func TestDonationsRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "donations.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/donations/status", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/donations/status", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donations/providers", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donations/recent", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/donations/providers", `{"baseCurrency":"USD"}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/donations/providers", `{"baseCurrency":"USD"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/donations/providers", `{"baseCurrency":"USD"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donations/import", `{"provider":"donationalerts"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donations/test", `{"type":"follow"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donations/test", `{"type":"donation","user":"Tester","amount":100,"currency":"RUB"}`, "http://" + address, http.StatusAccepted},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
