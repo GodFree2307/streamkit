@@ -21,20 +21,22 @@ import (
 )
 
 const (
-	Callback       = "/twitch/callback"
-	ScopeReadChat  = "user:read:chat"
-	ScopeWriteChat = "user:write:chat"
-	scope          = ScopeReadChat
-	issuer         = "https://id.twitch.tv/oauth2"
-	clientKey      = "twitch.client"
-	tokenKey       = "twitch.session"
+	Callback             = "/twitch/callback"
+	ScopeReadChat        = "user:read:chat"
+	ScopeWriteChat       = "user:write:chat"
+	ScopeReadRedemptions = "channel:read:redemptions"
+	scope                = ScopeReadChat
+	issuer               = "https://id.twitch.tv/oauth2"
+	clientKey            = "twitch.client"
+	tokenKey             = "twitch.session"
 )
 
 var (
 	ErrNotConnected = errors.New("twitch not connected")
 	validID         = regexp.MustCompile(`^[a-zA-Z0-9]{10,64}$`)
 	upgradeScopes   = map[string]bool{
-		ScopeWriteChat: true,
+		ScopeWriteChat:       true,
+		ScopeReadRedemptions: true,
 	}
 )
 

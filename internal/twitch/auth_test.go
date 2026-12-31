@@ -314,3 +314,59 @@ func TestProgressiveScopeUpgradePreservesSessionOnCancelAndGrantsWriteScope(t *t
 		t.Fatalf("unexpected status JSON: %s", sw.Body.String())
 	}
 }
+
+func TestProgressiveScopeUpgradeAddsRedemptionsScope(t *testing.T) {
+	a, q := begin(t)
+	stage := 0
+	a.client.Transport = transport(func(r *http.Request) *http.Response {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			switch stage {
+			case 0:
+				return response(200, `{"access_token":"tok-read","refresh_token":"ref-read","expires_in":3600}`)
+			case 1:
+				return response(200, `{"access_token":"tok-write","refresh_token":"ref-write","expires_in":3600}`)
+			default:
+				return response(200, `{"access_token":"tok-redemp","refresh_token":"ref-redemp","expires_in":3600}`)
+			}
+		case "/oauth2/validate":
+			switch r.Header.Get("Authorization") {
+			case "OAuth tok-read":
+				return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat"]}`)
+			case "OAuth tok-write":
+				return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat","user:write:chat"]}`)
+			default:
+				return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat","user:write:chat","channel:read:redemptions"]}`)
+			}
+		}
+		t.Fatalf("unexpected endpoint: %s", r.URL.Path)
+		return nil
+	})
+
+	a.callback(httptest.NewRecorder(), httptest.NewRequest("GET", Callback+"?code=init&state="+q.Get("state"), nil))
+
+	stage = 1
+	upWrite := httptest.NewRequest("POST", "/twitch/upgrade", strings.NewReader("scope="+ScopeWriteChat))
+	upWrite.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	ww := httptest.NewRecorder()
+	a.upgrade(ww, upWrite)
+	wu, _ := url.Parse(ww.Header().Get("Location"))
+	a.callback(httptest.NewRecorder(), httptest.NewRequest("GET", Callback+"?code=w&state="+wu.Query().Get("state"), nil))
+
+	stage = 2
+	upRedemp := httptest.NewRequest("POST", "/twitch/upgrade", strings.NewReader("scope="+ScopeReadRedemptions))
+	upRedemp.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rw := httptest.NewRecorder()
+	a.upgrade(rw, upRedemp)
+	ru, _ := url.Parse(rw.Header().Get("Location"))
+	scopesParam := ru.Query().Get("scope")
+	for _, want := range []string{ScopeReadChat, ScopeWriteChat, ScopeReadRedemptions} {
+		if !strings.Contains(scopesParam, want) {
+			t.Fatalf("redemption upgrade scopes = %q, missing %s", scopesParam, want)
+		}
+	}
+	a.callback(httptest.NewRecorder(), httptest.NewRequest("GET", Callback+"?code=r&state="+ru.Query().Get("state"), nil))
+	if !a.HasScope(ScopeReadChat) || !a.HasScope(ScopeWriteChat) || !a.HasScope(ScopeReadRedemptions) {
+		t.Fatalf("expected all 3 scopes after upgrade, got %v", a.Session().Scopes)
+	}
+}

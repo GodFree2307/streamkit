@@ -591,3 +591,47 @@ func TestBotAndUpgradeEndpointsEnforceHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestTTSEndpointsEnforceHostAndOriginAndWireSkipBuiltin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "tts.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/tts", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/tts", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/settings", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/status", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/bans", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/voices", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/tts/skip", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/tts/test", `{"text":"Привет"}`, "http://" + address, http.StatusAccepted},
+		{http.MethodPost, "http://" + address + "/tts/bans", `{"login":"muted_user"}`, "http://" + address, http.StatusCreated},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+
+	// Verify !ttsskip built-in command is registered on the shared bot registry.
+	bw := httptest.NewRecorder()
+	server.ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "http://"+address+"/bot/commands", nil))
+	if bw.Code != http.StatusOK || !strings.Contains(bw.Body.String(), `"!ttsskip"`) {
+		t.Fatalf("expected !ttsskip builtin in /bot/commands, got %d %s", bw.Code, bw.Body.String())
+	}
+}

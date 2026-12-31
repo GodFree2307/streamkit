@@ -132,11 +132,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `tts_settings`, `tts_bans`; DPAPI-protected API key for Yandex SpeechKit; optional `channel:read:redemptions` if using Channel Point reward trigger.
 - **Depends on:** 1.2, 1.5, 1.6
 - **Deliverables:**
-  - [ ] Build playback queue (`internal/tts`) with pause/resume, current-item skip button, and bot command `!ttsskip`.
-  - [ ] Support triggers: all messages, command prefix (e.g. `!tts` or custom symbol prefix), and Channel Point reward with text input.
-  - [ ] Add moderation filters: allowed roles, per-user mute/ban list, min/max length, emote stripping, URL removal/replacement, and cooldowns.
-  - [ ] Implement pluggable engine interface: offline **Piper** (1-click voice model download/install from the dashboard, no manual archive extraction + license notice for CC BY-NC-SA voices), offline **Vosk TTS** (lazy-loaded with memory/size warning), and BYOK **Yandex SpeechKit**.
-  - [ ] Serve `/overlay/tts` as an independent audio-only Browser Source so volume can be mixed separately in OBS.
+  - [x] Build playback queue (`internal/tts`) with pause/resume, current-item skip button, and bot command `!ttsskip`.
+  - [x] Support triggers: all messages, command prefix (e.g. `!tts` or custom symbol prefix), and Channel Point reward with text input.
+  - [x] Add moderation filters: allowed roles, per-user mute/ban list, min/max length, emote stripping, URL removal/replacement, and cooldowns.
+  - [x] Implement pluggable engine interface: offline **Piper** (1-click voice model download/install from the dashboard, no manual archive extraction + license notice for CC BY-NC-SA voices), offline **Vosk TTS** (lazy-loaded with memory/size warning), and BYOK **Yandex SpeechKit**.
+  - [x] Serve `/overlay/tts` as an independent audio-only Browser Source so volume can be mixed separately in OBS.
 - **Done when:** Queue ordering, filters, skip, mute list, and mock engine synthesis pass tests; `/overlay/tts` plays test speech with independent volume control.
 
 ### 1.8 Streamer Onboarding, UX Polish & Windows Packaging

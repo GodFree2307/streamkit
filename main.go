@@ -20,6 +20,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/tts"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/twitch"
 )
 
@@ -81,6 +82,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	if err != nil {
 		panic(err)
 	}
+	ttsHTML, err := fs.ReadFile(files, "tts.html")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	bus := new(events.Bus)
 	mux.Handle("GET /", http.FileServerFS(files))
@@ -135,10 +140,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		ThemeExists: themeStore.Exists,
 	})
 	chat.RegisterLive(ctx, mux, bus, tw, chatSvc)
-	emotes.Register(ctx, mux, bus, tw, emotes.Options{
+	emoteMgr := emotes.Register(ctx, mux, bus, tw, emotes.Options{
 		CachePath: emotesCachePathForDB(db),
 	})
-	bot.Register(ctx, mux, db, bus, tw, bot.Options{})
+	botSvc := bot.Register(ctx, mux, db, bus, tw, bot.Options{})
+	tts.Register(ctx, mux, db, bus, tw, botSvc, emoteMgr, tts.Options{
+		DataDir:     dbDataDir(db),
+		OverlayHTML: ttsHTML,
+	})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)
 	})

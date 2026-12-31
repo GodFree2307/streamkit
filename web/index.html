@@ -268,6 +268,25 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   flex-direction: column;
   gap: 8px;
 }
+.tts-warning {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #7d5b28;
+  border-radius: 10px;
+  background: #2b2113;
+  color: #ffe2ad;
+  font-size: .875rem;
+}
+.tts-license-note { margin: 2px 0 8px; color: #ffb3c4; }
+.tts-engine-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+}
+.tts-range { flex: 1 1 200px; min-height: 36px; padding: 0; border: none; accent-color: #abf2d0; }
+.tts-range-value { min-width: 56px; font-variant-numeric: tabular-nums; color: #abf2d0; font-weight: 600; }
 </style>
 <main>
   <header>
@@ -278,6 +297,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
     <button id="tab-overview" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Оверлей и настройки</button>
     <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
     <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
+    <button id="tab-tts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tts">Озвучка (TTS)</button>
   </div>
   <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
     <section aria-labelledby="twitch-title">
@@ -650,6 +670,209 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <p id="bot-replies-status" class="status" role="status"></p>
     </section>
   </div>
+  <div id="panel-tts" role="tabpanel" aria-labelledby="tab-tts" hidden>
+    <section id="tts-status-section" aria-labelledby="tts-status-title">
+      <h2 id="tts-status-title">Озвучка чата (TTS) и аудио-оверлей</h2>
+      <p>Добавьте <code>/overlay/tts</code> как отдельный источник «Браузер» в OBS (достаточно <code>300×100</code>), чтобы регулировать громкость TTS независимо от остального звука.</p>
+      <div class="row">
+        <input id="tts-overlay-url" type="url" readonly aria-label="URL аудио-оверлея TTS">
+        <button id="tts-copy" type="button">Скопировать URL</button>
+      </div>
+      <p id="tts-copy-status" class="status" role="status"></p>
+      <p id="tts-status-text" class="status" role="status">Загружаем статус TTS…</p>
+      <div class="row section-spacer">
+        <button id="tts-pause-toggle" type="button" disabled>Пауза</button>
+        <button id="tts-skip" class="button-secondary" type="button">Пропустить</button>
+        <button id="tts-clear" class="button-secondary" type="button">Очистить очередь</button>
+        <button id="tts-status-refresh" class="button-secondary" type="button">Обновить</button>
+      </div>
+      <div class="row section-spacer">
+        <input id="tts-test-text" type="text" maxlength="300" placeholder="Привет! Проверка озвучки чата работает." aria-label="Текст для проверки озвучки">
+        <button id="tts-test-btn" type="button">Проверить озвучку</button>
+      </div>
+      <p id="tts-control-status" class="status" role="status"></p>
+    </section>
+    <section id="tts-settings-section" aria-labelledby="tts-settings-title">
+      <h2 id="tts-settings-title">Движок, триггеры и фильтры</h2>
+      <form id="tts-form">
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="tts-enabled" type="checkbox" checked>
+            Озвучка включена
+          </label>
+          <label class="checkbox-row">
+            <input id="tts-read-author" type="checkbox">
+            Озвучивать имя автора
+          </label>
+          <label class="checkbox-row">
+            <input id="tts-allow-demo" type="checkbox" checked>
+            Озвучивать тестовые сообщения
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="tts-engine">
+            Движок синтеза речи
+            <select id="tts-engine">
+              <option value="piper">Piper (офлайн, рекомендуется)</option>
+              <option value="browser">Встроенный голос браузера (0 МБ)</option>
+              <option value="vosk">Vosk TTS (офлайн, тяжёлый)</option>
+              <option value="yandex">Yandex SpeechKit (облако BYOK)</option>
+            </select>
+          </label>
+          <label class="field" for="tts-trigger-mode">
+            Когда озвучивать
+            <select id="tts-trigger-mode">
+              <option value="prefix">По префиксу (например !tts)</option>
+              <option value="all">Все сообщения чата</option>
+              <option value="reward">Награда за баллы канала</option>
+            </select>
+          </label>
+          <label class="field" id="tts-prefix-wrap" for="tts-prefix">
+            Префикс команды
+            <input id="tts-prefix" type="text" maxlength="16" value="!tts" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="tts-volume">
+            Громкость
+            <input id="tts-volume" class="tts-range" type="range" min="0" max="100" step="1" value="85">
+            <span id="tts-volume-value" class="tts-range-value">85%</span>
+          </label>
+          <label class="checkbox-row" for="tts-rate">
+            Скорость
+            <input id="tts-rate" class="tts-range" type="range" min="0.7" max="1.5" step="0.05" value="1">
+            <span id="tts-rate-value" class="tts-range-value">1.00×</span>
+          </label>
+        </div>
+        <div id="tts-engine-piper" class="tts-engine-box">
+          <p id="tts-piper-binary-text" class="meta">Проверяем Piper…</p>
+          <div class="row">
+            <button id="tts-piper-install" class="button-secondary" type="button">Установить Piper</button>
+          </div>
+          <ul id="tts-piper-voices" class="bot-list" aria-label="Голоса Piper"></ul>
+        </div>
+        <div id="tts-engine-browser" class="tts-engine-box" hidden>
+          <p class="meta">Использует системный синтезатор речи браузера / OBS (Web Speech API). Не требует скачивания моделей, но звучание зависит от установленных голосов Windows.</p>
+        </div>
+        <div id="tts-engine-vosk" class="tts-engine-box" hidden>
+          <div class="tts-warning" role="note">
+            Внимание: модели Vosk TTS занимают более 700 МБ на диске и требуют 1–2 ГБ оперативной памяти. Движок загружается лениво — только когда выбран и вызван.
+          </div>
+          <div class="field-grid">
+            <label class="field" for="tts-vosk-model-path">
+              Папка модели Vosk TTS
+              <input id="tts-vosk-model-path" type="text" maxlength="300" placeholder="C:\Models\vosk-model-tts-ru">
+            </label>
+            <label class="field" for="tts-vosk-bin-path">
+              Путь к vosk-tts (необязательно)
+              <input id="tts-vosk-bin-path" type="text" maxlength="300" placeholder="vosk-tts">
+            </label>
+          </div>
+        </div>
+        <div id="tts-engine-yandex" class="tts-engine-box" hidden>
+          <p class="meta">Используется ваш собственный API-ключ Yandex SpeechKit. На Windows ключ шифруется через DPAPI и никогда не возвращается в открытом виде.</p>
+          <p id="tts-yandex-storage-note" class="tts-warning" hidden>Вне Windows ключ хранится только в оперативной памяти до перезапуска сервера.</p>
+          <div class="field-grid">
+            <label class="field" for="tts-yandex-voice">
+              Голос Yandex
+              <select id="tts-yandex-voice"></select>
+            </label>
+            <label class="field" for="tts-yandex-folder">
+              Folder ID (необязательно)
+              <input id="tts-yandex-folder" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <label class="field" for="tts-yandex-key">
+            API-ключ Yandex SpeechKit
+            <input id="tts-yandex-key" type="password" maxlength="256" autocomplete="new-password" placeholder="Вставьте новый ключ для сохранения">
+          </label>
+          <div class="row">
+            <span id="tts-yandex-key-status" class="meta">Ключ не задан</span>
+            <button id="tts-yandex-clear-key" class="button-danger" type="button" hidden>Удалить ключ</button>
+          </div>
+        </div>
+        <div id="tts-reward-wrap" class="tts-engine-box" hidden>
+          <label class="field" for="tts-reward-title">
+            Название награды за баллы канала (без учёта регистра)
+            <input id="tts-reward-title" type="text" maxlength="80" placeholder="Озвучка сообщения">
+          </label>
+          <p id="tts-reward-scope-text" class="meta"></p>
+        </div>
+        <p class="field">Кому разрешена озвучка</p>
+        <div id="tts-roles-grid" class="check-grid" aria-label="Разрешённые роли"></div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="tts-strip-emotes" type="checkbox" checked>
+            Вырезать эмоуты (Twitch, 7TV, BTTV, FFZ)
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="tts-url-mode">
+            Ссылки в тексте
+            <select id="tts-url-mode">
+              <option value="replace">Заменять словом</option>
+              <option value="remove">Удалять</option>
+              <option value="keep">Оставлять как есть</option>
+            </select>
+          </label>
+          <label class="field" id="tts-url-rep-wrap" for="tts-url-rep">
+            Слово вместо ссылки
+            <input id="tts-url-rep" type="text" maxlength="40" value="ссылка">
+          </label>
+          <label class="field" for="tts-min-len">
+            Мин. длина (симв.)
+            <input id="tts-min-len" type="number" min="1" max="200" step="1" value="2" required>
+          </label>
+          <label class="field" for="tts-max-len">
+            Макс. длина (симв.)
+            <input id="tts-max-len" type="number" min="10" max="500" step="1" value="240" required>
+          </label>
+          <label class="field" for="tts-cd-global">
+            Общий кд (сек)
+            <input id="tts-cd-global" type="number" min="0" max="3600" step="1" value="3" required>
+          </label>
+          <label class="field" for="tts-cd-user">
+            Личный кд (сек)
+            <input id="tts-cd-user" type="number" min="0" max="3600" step="1" value="15" required>
+          </label>
+        </div>
+        <details class="section-spacer">
+          <summary>Расширенные настройки TTS</summary>
+          <div class="field-grid section-spacer">
+            <label class="field" for="tts-piper-bin-path">
+              Свой путь к piper / piper.exe
+              <input id="tts-piper-bin-path" type="text" maxlength="300" placeholder="автоматически">
+            </label>
+            <label class="field" for="tts-reward-id">
+              ID награды Twitch (необязательно)
+              <input id="tts-reward-id" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+        </details>
+        <div class="row section-spacer">
+          <button id="tts-save" type="submit">Сохранить настройки TTS</button>
+        </div>
+      </form>
+      <form id="tts-reward-upgrade-form" class="section-spacer" method="post" action="/twitch/upgrade" hidden>
+        <input type="hidden" name="scope" value="channel:read:redemptions">
+        <button type="submit">Выдать право чтения наград (channel:read:redemptions)</button>
+      </form>
+      <p id="tts-settings-status" class="status" role="status"></p>
+    </section>
+    <section id="tts-bans-section" aria-labelledby="tts-bans-title">
+      <h2 id="tts-bans-title">Список исключений (мут TTS)</h2>
+      <p>Сообщения этих пользователей никогда не будут озвучиваться. Команда модераторов в чате: <code>!ttsskip</code>.</p>
+      <form id="tts-bans-form">
+        <div class="row">
+          <input id="tts-ban-login" type="text" maxlength="41" required autocomplete="off" spellcheck="false" placeholder="логин без @">
+          <input id="tts-ban-reason" type="text" maxlength="120" placeholder="Причина (необязательно)">
+          <button id="tts-ban-add" type="submit">Добавить</button>
+        </div>
+      </form>
+      <p id="tts-bans-status" class="status" role="status"></p>
+      <ul id="tts-bans-list" class="theme-list" aria-label="Заглушённые пользователи TTS"></ul>
+    </section>
+  </div>
 </main>
 <script src="/twitch.js"></script>
 <script>
@@ -774,4 +997,5 @@ for (const tab of tabs) {
 <script src="/screens.js"></script>
 <script src="/history.js"></script>
 <script src="/bot.js"></script>
+<script src="/tts.js"></script>
 </html>
