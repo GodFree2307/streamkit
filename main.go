@@ -4,13 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
@@ -20,6 +25,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/tray"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/tts"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/twitch"
 )
@@ -88,6 +94,13 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	}
 	mux := http.NewServeMux()
 	bus := new(events.Bus)
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/x-icon")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(faviconICO)
+	})
+	mux.HandleFunc("GET /app/info", newAppInfoHandler(nil))
+	tray.RegisterRoutes(mux)
 	mux.Handle("GET /", http.FileServerFS(files))
 	mux.HandleFunc("GET /events", func(w http.ResponseWriter, r *http.Request) {
 		messages, unsubscribe := bus.Subscribe()
@@ -176,6 +189,10 @@ func databasePath(dir string) string {
 }
 
 func run() error {
+	noBrowser := flag.Bool("no-browser", false, "Do not automatically open the dashboard in the browser")
+	noTray := flag.Bool("no-tray", false, "Disable the system tray icon")
+	flag.Parse()
+
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return err
@@ -185,11 +202,51 @@ func run() error {
 		return err
 	}
 	defer db.Close()
-	ctx, cancel := context.WithCancel(context.Background())
+
+	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
+	ln, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: handler(ctx, db), ReadHeaderTimeout: 5 * time.Second}
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.Serve(ln)
+	}()
+
+	dashboardURL := "http://" + address + "/"
+	log.Printf("Панель: %s", dashboardURL)
+
+	if !*noTray && tray.Supported() {
+		_ = tray.Run(ctx, tray.Config{
+			URL:         dashboardURL,
+			Tooltip:     "Open Stream Dashboard",
+			OpenBrowser: !*noBrowser,
+			OnQuit:      stopSignals,
+		})
+	} else {
+		if !*noBrowser {
+			go func() { _ = tray.OpenURL(dashboardURL) }()
+		}
+		select {
+		case <-ctx.Done():
+		case err := <-serveErr:
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				return err
+			}
+			return nil
+		}
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	server := http.Server{Addr: address, Handler: handler(ctx, db), ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("Панель: http://%s/", address)
-	return server.ListenAndServe()
+	_ = server.Shutdown(shutdownCtx)
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 func main() {

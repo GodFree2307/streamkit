@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"sort"
@@ -30,6 +31,10 @@ const (
 	clientKey            = "twitch.client"
 	tokenKey             = "twitch.session"
 )
+
+// DefaultClientID may be set at build time via -ldflags "-X github.com/kawaii-shakal/open-stream-dashboard/internal/twitch.DefaultClientID=..."
+// for one-click Public PKCE login without creating a developer app.
+var DefaultClientID = ""
 
 var (
 	ErrNotConnected = errors.New("twitch not connected")
@@ -58,6 +63,7 @@ type Auth struct {
 	db                  *sql.DB
 	client              *http.Client
 	panel               string
+	defaultClientID     string
 	config              oauth2.Config
 	state, verifier     string
 	upgrading           bool
@@ -85,12 +91,26 @@ func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, address strin
 	return a
 }
 
+func resolveDefaultClientID() string {
+	for _, candidate := range []string{DefaultClientID, os.Getenv("OSD_TWITCH_CLIENT_ID")} {
+		id := strings.TrimSpace(candidate)
+		if validID.MatchString(id) {
+			return id
+		}
+	}
+	return ""
+}
+
 func newAuth(db *sql.DB, address string) *Auth {
 	_, port, _ := net.SplitHostPort(address)
+	def := resolveDefaultClientID()
 	return &Auth{
-		db: db, panel: "http://" + address + "/",
-		client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		db:              db,
+		panel:           "http://" + address + "/",
+		defaultClientID: def,
+		client:          &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		config: oauth2.Config{
+			ClientID:    def,
 			RedirectURL: "http://localhost:" + port + Callback,
 			Scopes:      []string{scope},
 			Endpoint:    oauth2.Endpoint{AuthURL: issuer + "/authorize", TokenURL: issuer + "/token", AuthStyle: oauth2.AuthStyleInParams},
@@ -233,7 +253,16 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"clientId": a.config.ClientID, "userId": a.userID, "login": a.login, "problem": a.problem, "session": a.token != nil, "scopes": scopes})
+	json.NewEncoder(w).Encode(map[string]any{
+		"clientId":           a.config.ClientID,
+		"userId":             a.userID,
+		"login":              a.login,
+		"problem":            a.problem,
+		"session":            a.token != nil,
+		"scopes":             scopes,
+		"hasDefaultClient":   a.defaultClientID != "",
+		"usingDefaultClient": a.defaultClientID != "" && a.config.ClientID == a.defaultClientID,
+	})
 }
 
 func (a *Auth) back(w http.ResponseWriter, r *http.Request, result string) {
@@ -244,16 +273,29 @@ func (a *Auth) back(w http.ResponseWriter, r *http.Request, result string) {
 
 func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	id := r.PostFormValue("clientId")
+	id := strings.TrimSpace(r.PostFormValue("clientId"))
+	useDefault := r.PostFormValue("useDefault") == "1"
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !validID.MatchString(id) || a.token != nil {
+	if a.token != nil {
 		a.back(w, r, "invalid")
 		return
 	}
-	if err := storage.Set(r.Context(), a.db, clientKey, id); err != nil {
-		a.back(w, r, "storage")
-		return
+	if (id == "" || useDefault) && a.defaultClientID != "" {
+		id = a.defaultClientID
+		if err := storage.Set(r.Context(), a.db, clientKey, ""); err != nil {
+			a.back(w, r, "storage")
+			return
+		}
+	} else {
+		if !validID.MatchString(id) {
+			a.back(w, r, "invalid")
+			return
+		}
+		if err := storage.Set(r.Context(), a.db, clientKey, id); err != nil {
+			a.back(w, r, "storage")
+			return
+		}
 	}
 	a.config.ClientID = id
 	a.state = rand.Text()
@@ -384,7 +426,9 @@ func (a *Auth) restore(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a.config.ClientID = id
+	if id != "" {
+		a.config.ClientID = id
+	}
 	saved, err := storage.Get(ctx, a.db, tokenKey)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && saved == "") {
 		return nil

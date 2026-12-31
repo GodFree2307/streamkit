@@ -147,11 +147,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `onboarding.completed` and UI mode settings; no new Twitch scopes.
 - **Depends on:** 1.1–1.7
 - **Deliverables:**
-  - [ ] Ship an optional built-in default Public PKCE Twitch `Client ID` (still overridable under Advanced settings) so streamers sign in with one click without opening Twitch Developer Console.
-  - [ ] Add a Windows system tray icon (`Open Dashboard`, `Autostart with Windows`, `Quit`), hide the console window on Windows GUI builds (`-H=windowsgui`), and auto-open `http://127.0.0.1:8787/` on launch (no-op off Windows).
-  - [ ] Build a 3-step first-run onboarding wizard ("1. Connect Twitch" → "2. Copy link into OBS Browser Source" → "3. Send test message") persisted in SQLite and reopenable from Settings.
-  - [ ] Reorganize `web/index.html` into a left sidebar layout with Simple vs. Advanced disclosure (hide `slug`, local folder paths, manual Client ID, and raw scope names under Advanced), human-friendly time controls (minutes + presets instead of raw seconds), clickable variable chips (`{user}`, `{uptime}`, etc.), and 1-click starter command/timer templates (`!discord`, `!tg`, `!uptime`).
-  - [ ] Complete Phase 1 polish & distribution: serve `/favicon.ico`, fix preview `<iframe>` transparent dark-mode backdrop, refresh `README.md` and `AGENTS.md`, and add GitHub Actions workflow publishing Windows 64-bit `open-stream-dashboard.exe` release binaries plus a non-intrusive "new version available" banner.
+  - [x] Ship an optional built-in default Public PKCE Twitch `Client ID` (still overridable under Advanced settings) so streamers sign in with one click without opening Twitch Developer Console.
+  - [x] Add a Windows system tray icon (`Open Dashboard`, `Autostart with Windows`, `Quit`), hide the console window on Windows GUI builds (`-H=windowsgui`), and auto-open `http://127.0.0.1:8787/` on launch (no-op off Windows).
+  - [x] Build a 3-step first-run onboarding wizard ("1. Connect Twitch" → "2. Copy link into OBS Browser Source" → "3. Send test message") persisted in SQLite and reopenable from Settings.
+  - [x] Reorganize `web/index.html` into a left sidebar layout with Simple vs. Advanced disclosure (hide `slug`, local folder paths, manual Client ID, and raw scope names under Advanced), human-friendly time controls (minutes + presets instead of raw seconds), clickable variable chips (`{user}`, `{uptime}`, etc.), and 1-click starter command/timer templates (`!discord`, `!tg`, `!uptime`).
+  - [x] Complete Phase 1 polish & distribution: serve `/favicon.ico`, fix preview `<iframe>` transparent dark-mode backdrop, refresh `README.md` and `AGENTS.md`, and add GitHub Actions workflow publishing Windows 64-bit `open-stream-dashboard.exe` release binaries plus a non-intrusive "new version available" banner.
 - **Done when:** A non-technical Windows streamer can double-click `open-stream-dashboard.exe`, log into Twitch in one click, paste one URL into OBS, and verify live chat, bot, and TTS in under 2 minutes without opening a terminal or Twitch Developer Console.
 
 ---
@@ -421,10 +421,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 1.2 | Live Twitch Chat Ingestion | `twitch`, `chat` | `GET /chat/status`, `/chat.html` | `user:read:chat` | 1.1 | Done |
 | 1.3 | Chat History, Search & Bot Filtering | `chat`, `storage`, `settings` | Dashboard History tab, `/settings/bots` | — | 1.2 | Done |
 | 1.4 | Multi-Screen Chat Overlays & Themes | `chat`, `themes`, `storage` | `/overlay/chat/<id>`, `/chat.html` | — | 1.1, 1.3 | Done |
-| 1.5 | Emotes & Animated GIFs | `emotes`, `chat` | `/overlay/chat/<id>` | — | 1.1, 1.4 | In Review (PR #8) |
-| 1.6 | Chat Bot (Commands, Timers, Replies) | `bot`, `twitch`, `storage` | Dashboard Bot tab | `+user:write:chat` (opt. `user:bot`) | 1.2, 1.3 | In Review (PR #9) |
-| 1.7 | Chat Text-to-Speech (TTS) | `tts`, `bot`, `storage` | `/overlay/tts` | opt. `channel:read:redemptions` | 1.2, 1.5, 1.6 | Planned |
-| 1.8 | Streamer Onboarding, UX Polish & Windows Packaging | `tray`, `twitch`, `main.go`, `web/*` | Sidebar UI, Setup Wizard, Windows Tray | — | 1.1–1.7 | Planned |
+| 1.5 | Emotes & Animated GIFs | `emotes`, `chat` | `/overlay/chat/<id>` | — | 1.1, 1.4 | Done |
+| 1.6 | Chat Bot (Commands, Timers, Replies) | `bot`, `twitch`, `storage` | Dashboard Bot tab | `+user:write:chat` (opt. `user:bot`) | 1.2, 1.3 | Done |
+| 1.7 | Chat Text-to-Speech (TTS) | `tts`, `bot`, `storage` | `/overlay/tts` | opt. `channel:read:redemptions` | 1.2, 1.5, 1.6 | In Review (PR #11) |
+| 1.8 | Streamer Onboarding, UX Polish & Windows Packaging | `tray`, `twitch`, `main.go`, `web/*` | Sidebar UI, Setup Wizard, Windows Tray | — | 1.1–1.7 | Done |
 | 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Planned |
 | 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Planned |
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Planned |

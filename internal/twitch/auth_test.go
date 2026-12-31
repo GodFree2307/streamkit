@@ -370,3 +370,63 @@ func TestProgressiveScopeUpgradeAddsRedemptionsScope(t *testing.T) {
 		t.Fatalf("expected all 3 scopes after upgrade, got %v", a.Session().Scopes)
 	}
 }
+
+func TestDefaultClientIDAllowsOneClickLoginAndCustomOverride(t *testing.T) {
+	prev := DefaultClientID
+	DefaultClientID = "defaultclient12345"
+	defer func() { DefaultClientID = prev }()
+
+	db, err := storage.Open(filepath.Join(t.TempDir(), "twitch-default.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a := newAuth(db, "127.0.0.1:8787")
+	if err := a.restore(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Status exposes default flags without requiring user input.
+	sw := httptest.NewRecorder()
+	a.status(sw, httptest.NewRequest(http.MethodGet, "/twitch/status", nil))
+	if !strings.Contains(sw.Body.String(), `"hasDefaultClient":true`) || !strings.Contains(sw.Body.String(), `"usingDefaultClient":true`) {
+		t.Fatalf("unexpected status JSON: %s", sw.Body.String())
+	}
+
+	// Empty clientId uses DefaultClientID for one-click login.
+	req := httptest.NewRequest(http.MethodPost, "/twitch/login", strings.NewReader(""))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	lw := httptest.NewRecorder()
+	a.start(lw, req)
+	u, err := url.Parse(lw.Header().Get("Location"))
+	if err != nil || u.Query().Get("client_id") != "defaultclient12345" {
+		t.Fatalf("one-click login redirect = %q, err=%v", lw.Header().Get("Location"), err)
+	}
+
+	// Custom override persists in SQLite and takes precedence on restore.
+	customReq := httptest.NewRequest(http.MethodPost, "/twitch/login", strings.NewReader("clientId=customoverride9876"))
+	customReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	cw := httptest.NewRecorder()
+	a.start(cw, customReq)
+	u2, err := url.Parse(cw.Header().Get("Location"))
+	if err != nil || u2.Query().Get("client_id") != "customoverride9876" {
+		t.Fatalf("custom override redirect = %q, err=%v", cw.Header().Get("Location"), err)
+	}
+	a2 := newAuth(db, "127.0.0.1:8787")
+	if err := a2.restore(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if a2.config.ClientID != "customoverride9876" {
+		t.Fatalf("restored clientId = %q, want customoverride9876", a2.config.ClientID)
+	}
+
+	// useDefault=1 clears override and reverts to DefaultClientID.
+	resetReq := httptest.NewRequest(http.MethodPost, "/twitch/login", strings.NewReader("useDefault=1"))
+	resetReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rw := httptest.NewRecorder()
+	a2.start(rw, resetReq)
+	u3, _ := url.Parse(rw.Header().Get("Location"))
+	if u3.Query().Get("client_id") != "defaultclient12345" {
+		t.Fatalf("reset login redirect = %q", rw.Header().Get("Location"))
+	}
+}

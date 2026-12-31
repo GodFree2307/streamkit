@@ -4,87 +4,88 @@ Living snapshot of completed work, known polish items, next executable tasks, an
 
 ## 1. Current Project Snapshot (2026-12-31)
 
-- **Fork (`GodFree2307/streamkit`):** `origin/main` at `3a6b33a` — merged PRs:
-  - `docs/roadmap`: initial roadmap & link from `README.md`.
-  - `docs/roadmap-sub-stages`: expanded English `ROADMAP.md` with Phase 0 + detailed sub-stages (`1.1`–`4.6`).
-  - `1.1` (`feat/1.1-structured-chat-core`, `c0ab8a6`): SQLite migration runner, Twitch `Auth` session API, structured JSON chat schema, validated custom `POST /demo`, SSE `: ping`, safe text-only `web/chat.html`.
-  - `1.2` (`feat/1.2-live-twitch-chat`, `51108ff`): `internal/twitch/eventsub.go` (`github.com/coder/websocket v1.8.17`), `RefreshToken`, `internal/chat/twitch.go` (live EventSub chat + moderation events + `GET /chat/status`), `X-Accel-Buffering: no`, `postMessage` status bridge.
-  - `docs/spec-and-plan` (`fd824da`): `SPEC.md` and `PLAN.md` with locked Phase 1 sequencing and `1.3` decisions.
-  - `1.3` (`feat/1.3-chat-history-and-bot-filter`, `ee4100f`): SQLite migration v2 (`chat_messages`), `10,000`-row retention cap, soft-delete flags, History tab with Unicode search, shared bot filter (`GET/PUT /settings/bots`).
-  - `1.4` (`feat/1.4-multiscreen-chat-and-themes`, `1b6168f`): SQLite migration v3 (`chat_screens`), `/overlay/chat/<id>`, 4 built-in themes (`classic`, `compact`, `bubbles`, `ticker`), ZIP/folder custom theme loader with strict validation & `os.OpenRoot` CSP serving, `web/theme-bridge.js`, `web/screens.js`.
-- **Open PRs on `GodFree2307/streamkit`:**
-  - PR `#8` (`feat/1.5-emotes-and-gifs` → `main`, `126befb`): Twitch, 7TV, BTTV, and FFZ emote caching & safe `<img>` rendering (SQLite migration v4).
-  - PR `#9` (`feat/1.6-chat-bot` → `feat/1.5-emotes-and-gifs`, `0172d51`): local chat bot with built-in command registry, custom commands, timers, 9 event auto-replies with 2s burst spacing, progressive `user:write:chat` upgrade, and Chat Bot dashboard tab (SQLite migration v5).
-- **What works today (across `main` + open Phase 1 PRs):**
-  - Single-binary Go server on `127.0.0.1:8787` with `Host`/`Origin`/`X-Frame-Options` protection.
-  - Twitch OAuth 2.0 + PKCE login/refresh/logout (`user:read:chat` + progressive `user:write:chat` upgrade in PR `#9`), Windows DPAPI session storage.
-  - Live Twitch chat & moderation ingestion over EventSub WebSocket with reconnect/backoff and status indicator.
-  - Local chat history (`10,000`-message cap, soft-deletes, Unicode search) and shared configurable bot filter.
-  - Multi-screen chat overlays (`/overlay/chat/<id>` + `/chat.html` alias) with 4 built-in themes and sandboxed ZIP/folder custom themes.
-  - PR `#8`: Twitch, 7TV, BTTV, and FFZ emote catalog caching (`6h` TTL + manual refresh) and safe DOM rendering.
-  - PR `#9`: Local chat bot (`!commands`, custom commands with roles/cooldowns/variables, timers with activity & live guards, 9 event auto-replies, pause/resume toggle).
+- **Fork (`GodFree2307/streamkit`):** `origin/main` at `67ebe38` — merged through `1.6` (`1.1`–`1.6`, `docs/spec-and-plan`, `docs/ux-roadmap-and-plan`).
+- **Active Phase 1 Completion PRs:**
+  - PR `#11` (`feat/1.7-chat-tts` → `main`, `1b275f3`): Chat Text-to-Speech (SQLite v6, DPAPI `SealSecret`/`UnsealSecret`, `internal/tts`, `/overlay/tts`, `!ttsskip`, TTS dashboard tab).
+  - PR for `1.8` (`feat/1.8-streamer-ux-and-packaging` → `feat/1.7-chat-tts`): Streamer Onboarding, Windows tray/autostart/GUI build, sidebar UI, 3-step wizard, Simple/Advanced mode, `/favicon.ico`, transparent preview fix, release workflow, and Phase 2 `SPEC.md`/`PLAN.md` prep.
+- **What works at the end of Phase 1 (`1.1`–`1.8`):**
+  - Loopback-only Go server on `127.0.0.1:8787` with native Windows tray (`internal/tray`), HKCU Run autostart, browser auto-launch, `-H=windowsgui` release builds, and cached GitHub Releases update banner (`/app/info`).
+  - Optional built-in Public PKCE Twitch `Client ID` (`internal/twitch.DefaultClientID` / `OSD_TWITCH_CLIENT_ID`) for 1-click sign-in + progressive scope upgrades (`user:write:chat`, `channel:read:redemptions`).
+  - Live Twitch chat & moderation ingestion, `10,000`-row SQLite history with soft deletes & Unicode search, shared bot filter, multi-screen chat overlays (`/overlay/chat/<id>`), 4 built-in + ZIP/folder custom themes, and Twitch/7TV/BTTV/FFZ emotes.
+  - Local chat bot (`!commands`, `!ttsskip`), starter presets (`!discord`, `!tg`, `!uptime`), clickable variable chips, minute-based timers with quick presets, and 9 event auto-replies (already subscribed to `channel.event` on `events.Bus`).
+  - Chat TTS with Piper 1-click binary/voice installer (`CC BY-NC-SA 4.0` notice on `ru_RU-ruslan-medium`), lazy Vosk TTS, BYOK Yandex SpeechKit (DPAPI), Browser Web Speech fallback, Channel Point hook (already subscribed to `channel.redemption`), and audio-only `/overlay/tts`.
+  - Sidebar dashboard UI with 3-step first-run onboarding wizard, Simple vs. Advanced disclosure, `/favicon.ico`, and transparent preview `<iframe>`.
 
-## 2. Known Minor Polish / Tech Debt Items (Folded into `1.8`)
+## 2. Phase 1 Polish / Tech Debt Items (Completed in `1.8`)
 
-All remaining Phase 1 housekeeping items are folded into Sub-stage **`1.8` — Streamer Onboarding, UX Polish & Windows Packaging**:
-
-- [ ] **`README.md` line 19 is outdated:** still says live Twitch messages are not displayed yet.
-- [ ] **`AGENTS.md` `Project Structure` is outdated:** still describes the original single-file layout without `internal/*` packages and new `web/*.js` assets.
-- [ ] **Preview `<iframe>` background:** `web/index.html` sets `color-scheme: dark`, while `web/chat.html` omits explicit dark/transparent background hints, causing Chromium to paint an opaque white backdrop over the checkerboard inside the dashboard preview.
-- [ ] **Missing favicon:** serve `/favicon.ico` to eliminate intermittent `404` console logs.
-- [ ] **Remote sandbox SSE verification note:** real-TCP tests and server logs confirm `/events` flushes frames cleanly; confirm visually once on a local Windows PC with live Twitch chat + OBS Browser Source.
+- [x] **`README.md` refreshed** for full Phase 1 capabilities, Windows GUI build, tray/autostart, and 1-click Twitch sign-in.
+- [x] **`AGENTS.md` `Project Structure` refreshed** for the modular `internal/*` packages and `web/*.js` dashboard assets.
+- [x] **Preview `<iframe>` transparent dark-mode backdrop fixed** (`:root { color-scheme: dark; background: transparent; }` and `html, body { background: transparent; }` in `web/chat.html`).
+- [x] **Favicon added** (`web/favicon.svg` and generated 16×16 `GET /favicon.ico`).
+- [ ] **Manual Windows PC smoke check:** confirm live Twitch chat, Piper download, tray icon, autostart, and OBS Browser Sources visually on a Windows machine (`http://127.0.0.1:8787/`, `/chat.html`, `/overlay/tts`).
 
 ## 3. Delivery Workflow
 
-1. **One sub-stage = one branch = one PR.** Branch `feat/<id>-<slug>` off latest `main` in `GodFree2307/streamkit` (or stack explicitly when a dependency PR is still open).
+1. **One sub-stage = one branch = one PR.** Branch `feat/<id>-<slug>` off latest `main` in `GodFree2307/streamkit` (or stack explicitly while a dependency PR is in review).
 2. **Keep specs current.** Mark checkboxes in `ROADMAP.md`, update `SPEC.md` when contracts/schemas/endpoints change, and refresh `PLAN.md` snapshot after merges.
-3. **Verification gate per PR:** `gofmt -l .`, `go test -race -count=1 ./...`, `go vet ./...`, `GOOS=windows GOARCH=amd64 go build -o /dev/null .`, forbidden-terms scan, safe DOM scan, plus live browser UI check for visible changes.
+3. **Verification gate per PR:** `gofmt -l .`, `go vet ./...`, `GOOS=windows GOARCH=amd64 go build -ldflags "-H=windowsgui" -o /dev/null .`, `go test -race -count=1 ./...`, forbidden-terms scan, safe DOM scan, plus live browser UI check for visible changes.
 4. **Commit rule:** Short imperative subject + blank line + `Co-authored-by` trailer(s).
 
-## 4. Active Milestone — Remaining Phase 1 (`1.7`–`1.8`)
+## 4. Next Phase — Phase 2 (`2.1`–`2.5`): Donations, Alerts, Goals, Leaderboards & Analytics
 
-### Locked Decisions from Completed / In-Review Sub-Stages (`1.3`–`1.6`)
+### Next Up: `2.1` — Unified Event & Donation Ingestion Layer
 
-- **`1.3` History & Bot Filter:** `10,000`-message retention cap; `0` overlay backfill on reload; soft-delete `deleted = 1` flag in SQLite; built-in default bot list (`nightbot`, `streamelements`, `moobot`, `fossabot`, `wizebot`, `streamlabs`, `sery_bot`) with toggle support + custom nicknames.
-- **`1.4` Multi-Screen & Themes:** 4 built-in themes + ZIP/local-folder custom theme loader shipped together; `isBot` carried on `chat.Message` for per-screen bot filtering.
-- **`1.5` Emotes:** All 4 providers (Twitch, 7TV, BTTV, FFZ) enabled by default, `6h` mem+disk cache (`60s` offline retry), manual refresh button, strict HTTPS host allowlist.
-- **`1.6` Chat Bot:** Same broadcaster identity first with progressive `POST /twitch/upgrade` (`user:write:chat`), preserving active session on cancel/failure; 2-second burst spacing; 9 event auto-replies disabled by default.
+**Concrete implementation blueprint:**
+1. **SQLite Migration v7 (`internal/storage`):**
+   - `donation_providers`: `provider PRIMARY KEY`, `enabled`, `config_json`, `secret_sealed` (via `storage.SealSecret`), `last_cursor`, `updated_at`.
+   - `donations`: `id`, `provider`, `external_id`, `UNIQUE(provider, external_id)`, `donor_name`, `amount`, `currency`, `amount_base`, `message`, `is_gift`, `gift_name`, `gift_image_url`, `gift_price`, `is_test`, `excluded`, `created_at`, `raw_json`.
+   - `channel_events`: `id`, `provider`, `external_id`, `UNIQUE(provider, external_id)`, `event_type`, `user_login`, `user_name`, `amount`, `currency`, `months`, `viewers`, `title`, `message`, `payload_json`, `is_test`, `created_at`.
+2. **Progressive Twitch Scopes & Unified Channel EventSub (`internal/twitch` + `internal/donations`):**
+   - Add `ScopeReadFollowers = "moderator:read:followers"`, `ScopeReadSubs = "channel:read:subscriptions"`, `ScopeReadBits = "bits:read"` to `upgradeScopes` (joining already-implemented `channel:read:redemptions`).
+   - Run one EventSub session subscribing to `stream.online`, `stream.offline`, `channel.follow` v2, `channel.subscribe`, `channel.subscription.message`, `channel.subscription.gift`, `channel.raid`, `channel.cheer`, and `channel.channel_points_custom_reward_redemption.add` (only requesting topics for granted scopes).
+   - Commit to `channel_events`, then publish canonical `channel.event` (already wired into `internal/bot` auto-replies!) and `channel.redemption` (already wired into `internal/tts`!).
+3. **Pluggable Donation Connectors (`internal/donations`):**
+   - Common `Connector` interface covering **DonationAlerts**, **DonatePay.ru**, **DonatePay.eu**, **DonateX**, and **Fetta** (including gift items with photo/price metadata).
+   - Real-time stream + `5s` fallback polling on drop, startup missed-donation backfill, one-shot historical import (`POST /donations/import`), and test simulator (`POST /donations/test`).
+   - Deduplicate every delivery by `UNIQUE(provider, external_id)` before publishing `donation` and `channel.event{type:"donation"}` to `events.Bus`.
+4. **API & Streamer-First UI:**
+   - Endpoints: `GET/PUT /donations/providers`, `GET /donations/status`, `POST /donations/import`, `POST /donations/test`.
+   - New sidebar tab **«Донаты и события»**: simple provider cards with status badges, DPAPI token inputs, 1-click Twitch scope upgrade buttons, and 1-click test event simulator (`Тестовый донат`, `Тестовый фоллоу`, `Тестовый рейд`, `Тестовая подписка`).
 
-### Next Up: `1.7` — Chat Text-to-Speech (TTS)
+### Phase 2 Tunable Decisions (`2.1`–`2.5`) — Confirm Before Coding `2.1`
 
-- **Goal:** Read selected chat messages aloud via an independent audio-only OBS Browser Source (`/overlay/tts`).
-- **Key UX priority:** Offer **1-click Piper voice model download & install** directly from the dashboard (no manual archive extraction or file copying), clear CC BY-NC-SA license notice for applicable voices, and simple role/ban/length presets; keep heavy **Vosk TTS** optional and **Yandex SpeechKit** BYOK (DPAPI-protected key).
-- **Planned scope:** `internal/tts` playback queue with pause/resume, skip button, `!ttsskip` bot command, triggers (all messages, command prefix, optional Channel Point reward), moderation filters, and `/overlay/tts` audio-only source.
+| Decision | Recommended Default | Alternative |
+| --- | --- | --- |
+| Donation providers in `2.1` | Build shared connector framework + all 5 mocked/tested connectors (`DonationAlerts`, `DonatePay.ru`, `DonatePay.eu`, `DonateX`, `Fetta`) in `2.1` | Ship `DonationAlerts` + `DonatePay.ru` first, add remaining 3 in `2.1b` |
+| Currency normalization | Store original `amount` + `currency` and normalize `amount_base` into `RUB` (configurable base currency in settings) | Keep per-currency totals without conversion |
+| Test event isolation | Mark simulated events `is_test = 1` so alerts play and bot replies can be tested without polluting real goals, leaderboards, or CSV exports | Include test events everywhere until manually deleted |
 
-### New Sub-Stage: `1.8` — Streamer Onboarding, UX Polish & Windows Packaging
+### Upcoming in Phase 2 (`2.2`–`2.5`)
 
-- **Goal:** Remove every technical barrier for non-technical Windows streamers so setup takes under 2 minutes with zero terminal or Twitch Developer Console steps.
-- **Scope:**
-  1. **One-click Twitch login:** optional built-in default Public PKCE Twitch `Client ID` (no Client Secret required), with manual Client ID override tucked under **Advanced settings**.
-  2. **Windows tray & no console window:** `internal/tray` system tray icon (`Open Dashboard`, `Autostart with Windows`, `Quit`), `-H=windowsgui` release build flag, and automatic launch of `http://127.0.0.1:8787/` in the default browser (headless no-op off Windows).
-  3. **3-step first-run setup wizard:** `1. Connect Twitch → 2. Copy link into OBS Browser Source → 3. Send test message`, persisted in SQLite (`onboarding.completed`) and reopenable from Settings.
-  4. **Sidebar UI & Simple vs. Advanced disclosure:** left sidebar navigation replacing top tabs; hide `slug`, local folder paths, raw OAuth scopes, and manual Client ID under **Advanced**; display minutes & quick presets instead of raw seconds; add clickable variable chips (`{user}`, `{uptime}`, etc.) and 1-click starter command/timer templates (`!discord`, `!tg`, `!uptime`).
-  5. **Polish & Windows Releases:** serve `/favicon.ico`, fix preview `<iframe>` dark-mode transparent backdrop, refresh `README.md` & `AGENTS.md`, publish signed/tagged Windows 64-bit `open-stream-dashboard.exe` builds via GitHub Actions Releases, and show a non-intrusive "new version available" banner.
+- **`2.2` Alerts Overlay & Rule Engine:** `/overlay/donate/alerts` (`1920×1080`), serial queue (pause/skip/replay), amount tiers, gift-item options, multi-variant Twitch event rules, media upload/serve via `os.OpenRoot`, rule import, optional TTS voice selector.
+- **`2.3` Fundraising Goal Overlay:** `/overlay/goal`, live SQLite ledger source + optional external sync, custom themes reusing `internal/themes`, non-polluting test delta buttons (`+500`, `+2000`, reset).
+- **`2.4` Donation Leaderboards, Records & Stream Summaries:** `/overlay/donate/stats/<id>`, multi-window widgets, 6 visual presets, milestone/record/leader announcements, end-of-stream summary template.
+- **`2.5` Donation History, Donor Curation & CSV Export:** Period summaries, nickname alias merging, hide/exclude flags, manual entries, manual stream start/end markers, formula-safe UTF-8 CSV export.
 
-### Streamer-First UX Rules (Applies to `1.7`+ and Phases 2–4)
+### Streamer-First UX Rules (Applies to Phases 2–4)
 
 - Ship working defaults and 1-click presets in every new module — never open onto an empty technical form.
-- Put rare/technical controls (raw scopes, custom paths, slugs, webhooks, manual ports) inside **Расширенные настройки** (Advanced).
+- Put rare/technical controls (raw scopes, custom paths, slugs, webhooks, manual ports) inside **Расширенный режим** (`.advanced-only`).
 - Use plain Russian labels and human-friendly units (minutes, percentages, pixel presets) instead of developer jargon.
 - Provide clickable template variable chips wherever templates are edited.
-- Auto-detect local tools (OBS WebSocket, VTube Studio) and offer 1-click downloads for optional local models (e.g. Piper voices).
+- Auto-detect local tools (OBS WebSocket, VTube Studio) and offer 1-click downloads for optional local models.
 
 ## 5. Delivery Sequence (Locked)
 
-- **Selected / Locked — Option A — Strict Phase Order (extended with `1.8`):**
-  `1.3` (done) → `1.4` (done) → `1.5` (PR `#8`) → `1.6` (PR `#9`) → **`1.7` (TTS)** → **`1.8` (Streamer Onboarding, UX & Packaging)** → Phase 2 (Donations/Alerts) → Phase 3 (OBS/Counters/Credits/Polls/Backups) → Phase 4 (Media/Achievements/Gacha/AI/Schedule/VTS).
+- **Phase 1 complete once PR `#11` (`1.7`) and the `1.8` PR merge:**
+  `1.1`–`1.6` (merged) → `1.7` (PR `#11`) → `1.8` (PR ready) → **`2.1` (Unified Ingestion)** → `2.2` → `2.3` → `2.4` → `2.5` → Phase 3 (`3.1`–`3.6`) → Phase 4 (`4.1`–`4.6`).
 
 ## 6. Progress Tracker
 
 | Phase | Done | Total | Current / Next |
 | --- | --- | --- | --- |
 | Phase 0 — Baseline Prototype | 7 items | 7 items | Done (`b3fab95`) |
-| Phase 1 — Live Chat, Emotes, Bot, TTS & UX | 4 | 8 | `1.1`–`1.4` ✅, `1.5` PR `#8`, `1.6` PR `#9` → **Next: `1.7`, `1.8`** |
-| Phase 2 — Donations, Alerts, Goals & Stats | 0 | 5 | `2.1`–`2.5` Planned |
+| Phase 1 — Live Chat, Emotes, Bot, TTS & UX | 6 merged + 2 PRs | 8 | `1.1`–`1.6` ✅, `1.7` PR `#11`, `1.8` PR ready |
+| Phase 2 — Donations, Alerts, Goals & Stats | 0 | 5 | **Next: `2.1`** (`SPEC.md` & blueprint ready) |
 | Phase 3 — OBS, Counters, Credits, Polls & Backups | 0 | 6 | `3.1`–`3.6` Planned |
 | Phase 4 — Interactivity, AI, Automation & VTuber | 0 | 6 | `4.1`–`4.6` Planned |

@@ -48,3 +48,40 @@ func TestSettingsDefaultSaveAndValidation(t *testing.T) {
 		t.Fatalf("saved: %d %q", w.Code, w.Body.String())
 	}
 }
+
+func TestOnboardingDefaultPartialUpdateAndValidation(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "onboarding.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mux := http.NewServeMux()
+	Register(mux, db, new(events.Bus))
+
+	req := func(method, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(method, "/settings/onboarding", strings.NewReader(body)))
+		return w
+	}
+
+	gw := req(http.MethodGet, "")
+	if gw.Code != http.StatusOK || strings.TrimSpace(gw.Body.String()) != `{"completed":false,"advancedMode":false}` {
+		t.Fatalf("default onboarding = %d %q", gw.Code, gw.Body.String())
+	}
+
+	uw := req(http.MethodPut, `{"completed":true}`)
+	if uw.Code != http.StatusOK || uw.Body.String() != `{"completed":true,"advancedMode":false}` {
+		t.Fatalf("partial completed = %d %q", uw.Code, uw.Body.String())
+	}
+
+	uw2 := req(http.MethodPut, `{"advancedMode":true}`)
+	if uw2.Code != http.StatusOK || uw2.Body.String() != `{"completed":true,"advancedMode":true}` {
+		t.Fatalf("partial advancedMode = %d %q", uw2.Code, uw2.Body.String())
+	}
+
+	bad := req(http.MethodPut, `{"unknown":true}`)
+	if bad.Code != http.StatusBadRequest {
+		t.Fatalf("bad payload = %d, want 400", bad.Code)
+	}
+}
