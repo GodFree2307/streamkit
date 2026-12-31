@@ -286,6 +286,29 @@ var baseMigrations = []Migration{
 			updated_at            TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 11,
+		SQL: `CREATE TABLE IF NOT EXISTS donor_aliases (
+			alias_name     TEXT PRIMARY KEY,
+			canonical_name TEXT NOT NULL,
+			created_at     TEXT NOT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS donor_flags (
+			donor_name TEXT PRIMARY KEY,
+			hidden     INTEGER NOT NULL DEFAULT 1,
+			note       TEXT NOT NULL DEFAULT '',
+			updated_at TEXT NOT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS manual_streams (
+			id         TEXT PRIMARY KEY,
+			title      TEXT NOT NULL DEFAULT '',
+			started_at TEXT NOT NULL,
+			ended_at   TEXT NOT NULL DEFAULT ''
+		);
+		CREATE INDEX IF NOT EXISTS idx_manual_streams_started_at ON manual_streams (started_at DESC);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

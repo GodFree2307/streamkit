@@ -841,3 +841,64 @@ func TestDonateStatsRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestDonateHistoryRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "donatehistory.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	// Create one manual donation first via valid loopback request to get an ID for PATCH.
+	createReq := httptest.NewRequest(http.MethodPost, "http://"+address+"/donate/manual", strings.NewReader(`{"donorName":"HostTest","amount":100,"currency":"RUB"}`))
+	createReq.Header.Set("Origin", "http://"+address)
+	cw := httptest.NewRecorder()
+	server.ServeHTTP(cw, createReq)
+	if cw.Code != http.StatusCreated {
+		t.Fatalf("setup manual donation = %d: %s", cw.Code, cw.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(cw.Body.Bytes(), &created); err != nil || created.ID == "" {
+		t.Fatalf("decode manual id: %v (%s)", err, cw.Body.String())
+	}
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/donate/history", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/donate/export.csv", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/donate/history", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/aliases", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/flags", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/streams", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/export.csv", "", "", http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/manual", `{"donorName":"X","amount":10,"currency":"RUB"}`, "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/manual", `{"donorName":"X","amount":10,"currency":"RUB"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPatch, "http://" + address + "/donate/" + created.ID, `{"excluded":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPatch, "http://" + address + "/donate/" + created.ID, `{"excluded":true}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/aliases", `{"alias":"a1","canonical":"main1"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/aliases", `{"alias":"a1","canonical":"main1"}`, "http://" + address, http.StatusOK},
+		{http.MethodDelete, "http://" + address + "/donate/aliases/a1", "", "http://evil.example", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/donate/aliases/a1", "", "http://" + address, http.StatusNoContent},
+		{http.MethodPost, "http://" + address + "/donate/flags", `{"donorName":"main1","hidden":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/flags", `{"donorName":"main1","hidden":true}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/streams/start", `{"title":"IRL"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/streams/start", `{"title":"IRL"}`, "http://" + address, http.StatusCreated},
+		{http.MethodPost, "http://" + address + "/donate/streams/end", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/streams/end", `{}`, "http://" + address, http.StatusOK},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
