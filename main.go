@@ -28,6 +28,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/goal"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/obs"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/overlays"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
@@ -123,6 +124,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		panic(err)
 	}
 	dockCountersHTML, err := fs.ReadFile(files, "dock-counters.html")
+	if err != nil {
+		panic(err)
+	}
+	endStreamHTML, err := fs.ReadFile(files, "end-stream.html")
+	if err != nil {
+		panic(err)
+	}
+	raidHTML, err := fs.ReadFile(files, "raid.html")
 	if err != nil {
 		panic(err)
 	}
@@ -229,6 +238,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	})
 	themes.RegisterNamespace(mux, "/counters/themes", "/themes/counters", counterThemeStore, func(ctx context.Context, slug string) {
 		_ = countersSvc.ResetTheme(ctx, slug)
+	})
+	overlays.Register(ctx, mux, db, bus, overlays.Options{
+		DataDir:          dbDataDir(db),
+		EndStreamHTML:    endStreamHTML,
+		RaidHTML:         raidHTML,
+		OBS:              obsSvc,
+		Chat:             botSvc,
+		BroadcasterLogin: botSvc.BroadcasterLogin,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions

@@ -592,10 +592,19 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 #panel-obs .field > input,
 #panel-obs .field > select,
 #panel-counters .field > input,
-#panel-counters .field > select { flex: 0 0 auto; }
+#panel-counters .field > select,
+#panel-overlays .field > input,
+#panel-overlays .field > select { flex: 0 0 auto; }
 .counter-preview-frame {
   width: 100%;
   height: 140px;
+  border: 1px dashed rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: transparent;
+}
+.special-preview-frame {
+  width: 100%;
+  height: 220px;
   border: 1px dashed rgba(255, 255, 255, .18);
   border-radius: 12px;
   background: transparent;
@@ -625,6 +634,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-donatehistory" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatehistory">История донатов</button>
       <button id="tab-obs" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-obs">OBS и сцены</button>
       <button id="tab-counters" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-counters">Счётчики и таймеры</button>
+      <button id="tab-overlays" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-overlays">Спец-оверлеи</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -2678,6 +2688,219 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="cnt-custom-themes" class="alerts-rule-list"></ul>
     </section>
   </div>
+  <div id="panel-overlays" role="tabpanel" aria-labelledby="tab-overlays" hidden>
+    <section aria-labelledby="ov-end-heading">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="ov-end-heading" style="margin:0;">Таймер завершения стрима</h2>
+        <span id="ov-end-badge" class="don-badge">Ожидание</span>
+      </div>
+      <p id="ov-end-state-text" class="status" role="status">Таймер завершения в режиме ожидания.</p>
+      <p id="ov-end-cum" class="meta">Накоплено за стрим: 0 RUB</p>
+      <iframe id="ov-end-preview" class="special-preview-frame" src="/overlay/end-stream?preview=1" title="Предпросмотр завершения стрима"></iframe>
+      <div class="row section-spacer">
+        <button id="ov-end-test" class="chip-btn" type="button">Тест отсчёта (15 с)</button>
+        <button id="ov-end-cancel" class="button-danger" type="button" disabled>Отменить отсчёт</button>
+        <button id="ov-end-reset-cum" class="chip-btn" type="button">Сбросить сумму за стрим</button>
+        <button id="ov-end-add-obs" class="chip-btn" type="button">+ Добавить в OBS (1920×1080)</button>
+        <button id="ov-end-copy-url" class="chip-btn" type="button">Копировать ссылку</button>
+      </div>
+      <form id="ov-end-form" class="section-spacer">
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="ov-end-enabled" type="checkbox">Автоматически запускать по порогу доната</label>
+          <label class="checkbox-row"><input id="ov-end-gifts" type="checkbox" checked>Учитывать подарки</label>
+        </div>
+        <div class="field-grid section-spacer">
+          <label class="field" for="ov-end-mode">
+            Условие запуска
+            <select id="ov-end-mode">
+              <option value="single">Разовый донат ≥ порога</option>
+              <option value="cumulative">Сумма за стрим ≥ порога</option>
+              <option value="either">Разовый ИЛИ сумма за стрим</option>
+            </select>
+          </label>
+          <label class="field" for="ov-end-single">
+            Порог разового доната
+            <input id="ov-end-single" type="number" min="0" step="any" value="5000">
+          </label>
+          <label class="field" for="ov-end-cum-thresh">
+            Порог суммы за стрим
+            <input id="ov-end-cum-thresh" type="number" min="0" step="any" value="20000">
+          </label>
+          <label class="field" for="ov-end-currency">
+            Валюта
+            <input id="ov-end-currency" type="text" maxlength="8" value="RUB">
+          </label>
+          <label class="field" for="ov-end-countdown">
+            Отсчёт (сек.)
+            <input id="ov-end-countdown" type="number" min="1" max="3600" value="60">
+          </label>
+          <label class="field" for="ov-end-final-sec">
+            Финальный экран (сек.)
+            <input id="ov-end-final-sec" type="number" min="0" max="60" value="6">
+          </label>
+          <label class="field" for="ov-end-obs-action">
+            Действие OBS после финала
+            <select id="ov-end-obs-action">
+              <option value="switch_scene">Переключить сцену</option>
+              <option value="stop_stream">Остановить стрим</option>
+              <option value="none">Ничего не делать</option>
+            </select>
+          </label>
+          <label class="field" for="ov-end-obs-scene">
+            Сцена OBS (титры/конец)
+            <input id="ov-end-obs-scene" type="text" maxlength="120" value="Ending">
+          </label>
+          <label class="field" for="ov-end-title">
+            Заголовок
+            <input id="ov-end-title" type="text" maxlength="120" value="СТРИМ ЗАВЕРШАЕТСЯ">
+          </label>
+          <label class="field" for="ov-end-subtitle">
+            Подзаголовок
+            <input id="ov-end-subtitle" type="text" maxlength="240" value="{donor} запустил финальный отсчёт ({amount} {currency})!">
+          </label>
+          <label class="field" for="ov-end-final-text">
+            Текст финального экрана
+            <input id="ov-end-final-text" type="text" maxlength="160" value="СПАСИБО ЗА СТРИМ!">
+          </label>
+          <label class="field" for="ov-end-sound">
+            Звук запуска
+            <select id="ov-end-sound">
+              <option value="alarm">Сигнал</option>
+            </select>
+          </label>
+          <label class="field" for="ov-end-cancel-cmd">
+            Команда отмены в чате
+            <input id="ov-end-cancel-cmd" type="text" maxlength="32" value="!cancelend">
+          </label>
+          <label class="field" for="ov-end-cancel-role">
+            Кто может отменять
+            <select id="ov-end-cancel-role">
+              <option value="broadcaster">Только стример</option>
+              <option value="moderator" selected>Модераторы и выше</option>
+              <option value="vip">VIP и выше</option>
+            </select>
+          </label>
+          <label class="field advanced-only" for="ov-end-chat-trigger">
+            Сообщение в чат при запуске
+            <input id="ov-end-chat-trigger" type="text" maxlength="300">
+          </label>
+          <label class="field advanced-only" for="ov-end-chat-cancel">
+            Сообщение в чат при отмене
+            <input id="ov-end-chat-cancel" type="text" maxlength="300">
+          </label>
+          <label class="field advanced-only" for="ov-end-accent">
+            Цвет акцента
+            <input id="ov-end-accent" type="color" value="#ff5e7e">
+          </label>
+          <label class="field advanced-only" for="ov-end-text-color">
+            Цвет текста
+            <input id="ov-end-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="field advanced-only" for="ov-end-bg-color">
+            Цвет фона
+            <input id="ov-end-bg-color" type="color" value="#14131a">
+          </label>
+        </div>
+        <div class="chip-bar">
+          <button type="button" class="chip-btn" data-ov-target="#ov-end-subtitle" data-ov-insert="{donor}">+ {donor}</button>
+          <button type="button" class="chip-btn" data-ov-target="#ov-end-subtitle" data-ov-insert="{amount}">+ {amount}</button>
+          <button type="button" class="chip-btn" data-ov-target="#ov-end-subtitle" data-ov-insert="{currency}">+ {currency}</button>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit">Сохранить настройки</button>
+        </div>
+      </form>
+      <p id="ov-end-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="ov-raid-heading">
+      <h2 id="ov-raid-heading">Оверлей рейда</h2>
+      <iframe id="ov-raid-preview" class="special-preview-frame" src="/overlay/raid?preview=1" title="Предпросмотр оверлея рейда"></iframe>
+      <div class="row section-spacer">
+        <input id="ov-raid-test-user" type="text" maxlength="60" value="CoolRaider" aria-label="Имя рейдера для теста">
+        <input id="ov-raid-test-viewers" type="number" min="1" value="77" aria-label="Количество зрителей" style="width:100px;">
+        <button id="ov-raid-test" class="chip-btn" type="button">Тестовый рейд</button>
+        <button id="ov-raid-add-obs" class="chip-btn" type="button">+ Добавить в OBS (1920×1080)</button>
+        <button id="ov-raid-copy-url" class="chip-btn" type="button">Копировать ссылку</button>
+      </div>
+      <form id="ov-raid-form" class="section-spacer">
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="ov-raid-enabled" type="checkbox" checked>Показывать входящие рейды</label>
+        </div>
+        <div class="field-grid section-spacer">
+          <label class="field" for="ov-raid-min-viewers">
+            Минимум зрителей
+            <input id="ov-raid-min-viewers" type="number" min="0" value="1">
+          </label>
+          <label class="field" for="ov-raid-duration">
+            Длительность показа (сек.)
+            <input id="ov-raid-duration" type="number" min="3" max="60" value="10">
+          </label>
+          <label class="field" for="ov-raid-title">
+            Заголовок
+            <input id="ov-raid-title" type="text" maxlength="120" value="РЕЙД ОТ {user}!">
+          </label>
+          <label class="field" for="ov-raid-subtitle">
+            Подзаголовок
+            <input id="ov-raid-subtitle" type="text" maxlength="240" value="{viewers} зрителей ворвались на стрим!">
+          </label>
+          <label class="field" for="ov-raid-anim">
+            Анимация
+            <select id="ov-raid-anim">
+              <option value="burst">Вспышка</option>
+              <option value="slide">Выезд</option>
+              <option value="zoom">Масштаб</option>
+              <option value="neon-wave">Неоновая волна</option>
+            </select>
+          </label>
+          <label class="field" for="ov-raid-sound">
+            Звук
+            <select id="ov-raid-sound">
+              <option value="fanfare">Фанфары</option>
+            </select>
+          </label>
+          <label class="field" for="ov-raid-media">
+            Картинка / GIF / видео
+            <select id="ov-raid-media">
+              <option value="">Без картинки/видео</option>
+            </select>
+          </label>
+          <label class="field" for="ov-raid-volume">
+            Громкость (%)
+            <input id="ov-raid-volume" type="number" min="0" max="100" value="80">
+          </label>
+          <label class="field advanced-only" for="ov-raid-accent">
+            Цвет акцента
+            <input id="ov-raid-accent" type="color" value="#abf2d0">
+          </label>
+          <label class="field advanced-only" for="ov-raid-text-color">
+            Цвет текста
+            <input id="ov-raid-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="field advanced-only" for="ov-raid-bg-color">
+            Цвет фона
+            <input id="ov-raid-bg-color" type="color" value="#14131a">
+          </label>
+        </div>
+        <div class="chip-bar">
+          <button type="button" class="chip-btn" data-ov-target="#ov-raid-title" data-ov-insert="{user}">+ {user}</button>
+          <button type="button" class="chip-btn" data-ov-target="#ov-raid-subtitle" data-ov-insert="{viewers}">+ {viewers}</button>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit">Сохранить оверлей рейда</button>
+        </div>
+      </form>
+      <p id="ov-raid-status" class="status" role="status"></p>
+    </section>
+    <section class="advanced-only" aria-labelledby="ov-media-heading">
+      <h2 id="ov-media-heading">Медиафайлы спец-оверлеев</h2>
+      <form id="ov-media-form" class="row">
+        <input id="ov-media-file" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.mp3,.wav,.ogg" aria-label="Медиафайл">
+        <button type="submit" class="button-secondary">Загрузить файл</button>
+      </form>
+      <p id="ov-media-status" class="status" role="status"></p>
+      <ul id="ov-media-list" class="alerts-rule-list"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -2814,7 +3037,8 @@ const osdSSETopics = [
   'tts.state', 'donation', 'channel.event', 'donations.status',
   'alert.play', 'alert.skip', 'alert.status', 'goal.updated',
   'donatestats.updated', 'donatestats.flash', 'obs.status',
-  'counter.updated', 'counter.deleted', 'counter.zero'
+  'counter.updated', 'counter.deleted', 'counter.zero',
+  'overlay.endstream', 'overlay.raid'
 ]
 function dispatchOSDTopic(topic, data) {
   if (topic === 'chat.status') {
@@ -2868,5 +3092,6 @@ for (const tab of tabs) {
 <script src="/donate-history.js"></script>
 <script src="/obs.js"></script>
 <script src="/counters.js"></script>
+<script src="/overlays.js"></script>
 <script src="/onboarding.js"></script>
 </html>

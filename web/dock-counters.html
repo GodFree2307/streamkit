@@ -112,8 +112,32 @@
     color: var(--muted);
     min-height: 14px;
   }
+  .end-banner {
+    background: rgba(255, 94, 126, .16);
+    border: 1px solid #ff5e7e;
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .end-banner[hidden] { display: none; }
+  .end-banner strong {
+    color: #ff8c9e;
+    font-size: 12px;
+  }
+  .end-banner button {
+    background: #ff5e7e;
+    color: #14131a;
+    border-color: transparent;
+    width: 100%;
+  }
 </style>
 <div class="dock">
+  <div id="end-banner" class="end-banner" hidden>
+    <strong id="end-banner-text">Завершение стрима…</strong>
+    <button id="end-cancel-btn" type="button">✖ Отменить завершение стрима</button>
+  </div>
   <div class="head">
     <h1>Счётчики и таймеры</h1>
     <button id="refresh-btn" type="button" title="Обновить">↻</button>
@@ -280,11 +304,57 @@
       else if (topic === 'counter.deleted') {
         items = items.filter(x => x.id !== payload.id)
         render()
+      } else if (topic === 'overlay.endstream') {
+        applyEndState(payload)
       }
     } catch {
       // Ignore malformed payloads.
     }
   }
+
+  const endBanner = document.querySelector('#end-banner')
+  const endBannerText = document.querySelector('#end-banner-text')
+  const endCancelBtn = document.querySelector('#end-cancel-btn')
+  let endState = null
+
+  function applyEndState(st) {
+    endState = st
+    if (!st || (st.state !== 'countdown' && st.state !== 'final')) {
+      endBanner.hidden = true
+      return
+    }
+    endBanner.hidden = false
+    if (st.state === 'final') {
+      endBannerText.textContent = st.finalText || 'Финальный экран…'
+      return
+    }
+    let rem = Number(st.remainingSeconds) || 0
+    if (st.countdownEndsAt) {
+      const endMs = Date.parse(st.countdownEndsAt)
+      if (!Number.isNaN(endMs)) rem = Math.max(0, (endMs - Date.now()) / 1000)
+    }
+    endBannerText.textContent = `Завершение стрима через ${formatDuration(rem)}`
+  }
+
+  endCancelBtn.addEventListener('click', async () => {
+    endCancelBtn.disabled = true
+    try {
+      const resp = await fetch('/overlays/end-stream/cancel', { method: 'POST' })
+      if (!resp.ok) throw new Error(await resp.text())
+      const data = await resp.json()
+      applyEndState(data.state)
+      flash('Завершение стрима отменено.')
+    } catch (err) {
+      flash(`Ошибка отмены: ${err.message || ''}`)
+    } finally {
+      endCancelBtn.disabled = false
+    }
+  })
+
+  fetch('/overlays/end-stream', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => { if (data && data.state) applyEndState(data.state) })
+    .catch(() => {})
 
   refreshBtn.addEventListener('click', loadAll)
   loadAll()
@@ -295,6 +365,7 @@
       const el = listEl.querySelector(`.val[data-id="${CSS.escape(snap.id)}"]`)
       if (el) el.textContent = displayValue(snap)
     }
+    if (endState && endState.state === 'countdown') applyEndState(endState)
   }, 500)
 
   if (window.parent !== window) {
@@ -306,6 +377,7 @@
     const stream = new EventSource('/events')
     stream.addEventListener('counter.updated', ev => handleSSE('counter.updated', ev.data))
     stream.addEventListener('counter.deleted', ev => handleSSE('counter.deleted', ev.data))
+    stream.addEventListener('overlay.endstream', ev => handleSSE('overlay.endstream', ev.data))
   }
 })()
 </script>
