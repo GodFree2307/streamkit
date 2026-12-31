@@ -317,3 +317,50 @@ func TestThemesRejectsUnsafeArchivesAndSymlinks(t *testing.T) {
 		t.Errorf("unexpected leftover theme entry: %s", e.Name())
 	}
 }
+
+func TestCustomNamespaceIsolatesBuiltInsAndServesAssets(t *testing.T) {
+	goalBuiltIns := []Theme{
+		{ID: "classic", Name: "Классическая", BuiltIn: true},
+		{ID: "neon", Name: "Неон", BuiltIn: true},
+	}
+	store := NewStoreWithBuiltIns(filepath.Join(t.TempDir(), "goal"), goalBuiltIns)
+	mux := http.NewServeMux()
+	var deletedSlug string
+	RegisterNamespace(mux, "/goal/themes", "/themes/goal", store, func(_ context.Context, slug string) {
+		deletedSlug = slug
+	})
+
+	// Goal namespace reserves "neon" but allows "bubbles" (which is only reserved in chat).
+	if err := store.validateTargetSlug("neon"); !errors.Is(err, ErrBuiltInTheme) {
+		t.Fatalf("expected neon reserved in goal namespace, got %v", err)
+	}
+	zipData := buildZIP(t, []struct {
+		name string
+		body []byte
+		mode os.FileMode
+	}{
+		{name: "index.html", body: []byte("<html>goal theme</html>")},
+	})
+	created, err := store.ImportZIP("bubbles", "Goal Bubbles", bytes.NewReader(zipData), int64(len(zipData)))
+	if err != nil || created.ID != "bubbles" {
+		t.Fatalf("ImportZIP bubbles in goal namespace = %+v, %v", created, err)
+	}
+
+	gw := httptest.NewRecorder()
+	mux.ServeHTTP(gw, httptest.NewRequest(http.MethodGet, "/goal/themes", nil))
+	if gw.Code != http.StatusOK || !strings.Contains(gw.Body.String(), `"bubbles"`) || !strings.Contains(gw.Body.String(), `"neon"`) {
+		t.Fatalf("GET /goal/themes = %d %s", gw.Code, gw.Body.String())
+	}
+
+	aw := httptest.NewRecorder()
+	mux.ServeHTTP(aw, httptest.NewRequest(http.MethodGet, "/themes/goal/bubbles/index.html", nil))
+	if aw.Code != http.StatusOK || aw.Body.String() != "<html>goal theme</html>" || aw.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("GET /themes/goal/bubbles/index.html = %d body=%q headers=%v", aw.Code, aw.Body.String(), aw.Header())
+	}
+
+	dw := httptest.NewRecorder()
+	mux.ServeHTTP(dw, httptest.NewRequest(http.MethodDelete, "/goal/themes/bubbles", nil))
+	if dw.Code != http.StatusNoContent || deletedSlug != "bubbles" {
+		t.Fatalf("DELETE /goal/themes/bubbles = %d deletedSlug=%q", dw.Code, deletedSlug)
+	}
+}

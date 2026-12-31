@@ -90,13 +90,29 @@ type manifest struct {
 }
 
 type Store struct {
-	dir string
-	mu  sync.RWMutex
+	dir        string
+	builtIn    []Theme
+	builtInSet map[string]Theme
+	mu         sync.RWMutex
 }
 
 // NewStore manages built-in and custom chat themes rooted at dir.
 func NewStore(dir string) *Store {
-	return &Store{dir: dir}
+	return NewStoreWithBuiltIns(dir, builtInThemes)
+}
+
+// NewStoreWithBuiltIns manages built-in and custom overlay themes for an isolated namespace rooted at dir.
+func NewStoreWithBuiltIns(dir string, builtIns []Theme) *Store {
+	cloned := slices.Clone(builtIns)
+	lookup := make(map[string]Theme, len(cloned))
+	for _, t := range cloned {
+		lookup[t.ID] = t
+	}
+	return &Store{
+		dir:        dir,
+		builtIn:    cloned,
+		builtInSet: lookup,
+	}
 }
 
 func BuiltIn() []Theme {
@@ -104,7 +120,7 @@ func BuiltIn() []Theme {
 }
 
 func (s *Store) List() ([]Theme, error) {
-	out := BuiltIn()
+	out := slices.Clone(s.builtIn)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	entries, err := os.ReadDir(s.dir)
@@ -120,7 +136,7 @@ func (s *Store) List() ([]Theme, error) {
 		if !entry.IsDir() || strings.HasPrefix(slug, ".") || !validSlug.MatchString(slug) {
 			continue
 		}
-		if _, reserved := builtInSet[slug]; reserved {
+		if _, reserved := s.builtInSet[slug]; reserved {
 			continue
 		}
 		t, err := s.readCustomThemeLocked(slug)
@@ -136,7 +152,7 @@ func (s *Store) List() ([]Theme, error) {
 }
 
 func (s *Store) Get(id string) (Theme, bool) {
-	if t, ok := builtInSet[id]; ok {
+	if t, ok := s.builtInSet[id]; ok {
 		return t, true
 	}
 	if !validSlug.MatchString(id) {
@@ -239,11 +255,11 @@ func readManifest(dir string) (manifest, error) {
 	return m, nil
 }
 
-func validateTargetSlug(slug string) error {
+func (s *Store) validateTargetSlug(slug string) error {
 	if !validSlug.MatchString(slug) {
 		return fmt.Errorf("%w: invalid slug", ErrInvalidTheme)
 	}
-	if _, reserved := builtInSet[slug]; reserved {
+	if _, reserved := s.builtInSet[slug]; reserved {
 		return fmt.Errorf("%w: slug %q is reserved", ErrBuiltInTheme, slug)
 	}
 	return nil
@@ -360,7 +376,7 @@ func finalizeStage(s *Store, stageDir, slug, displayName string) (Theme, error) 
 
 // ImportZIP validates and extracts a custom theme ZIP archive safely.
 func (s *Store) ImportZIP(slug, displayName string, r io.ReaderAt, size int64) (Theme, error) {
-	if err := validateTargetSlug(slug); err != nil {
+	if err := s.validateTargetSlug(slug); err != nil {
 		return Theme{}, err
 	}
 	if size <= 0 || size > maxArchiveBytes {
@@ -454,7 +470,7 @@ func (s *Store) ImportZIP(slug, displayName string, r io.ReaderAt, size int64) (
 
 // ImportFolder validates and copies a local theme directory safely without following symlinks.
 func (s *Store) ImportFolder(slug, displayName, folderPath string) (Theme, error) {
-	if err := validateTargetSlug(slug); err != nil {
+	if err := s.validateTargetSlug(slug); err != nil {
 		return Theme{}, err
 	}
 	cleanRoot := filepath.Clean(strings.TrimSpace(folderPath))
@@ -543,7 +559,7 @@ func (s *Store) ImportFolder(slug, displayName, folderPath string) (Theme, error
 }
 
 func (s *Store) Delete(slug string) error {
-	if err := validateTargetSlug(slug); err != nil {
+	if err := s.validateTargetSlug(slug); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -607,7 +623,14 @@ type folderImportRequest struct {
 }
 
 func Register(mux *http.ServeMux, store *Store, onDelete func(ctx context.Context, slug string)) {
-	mux.HandleFunc("GET /themes", func(w http.ResponseWriter, r *http.Request) {
+	RegisterNamespace(mux, "/themes", "/themes/chat", store, onDelete)
+}
+
+func RegisterNamespace(mux *http.ServeMux, apiPrefix, assetPrefix string, store *Store, onDelete func(ctx context.Context, slug string)) {
+	apiPrefix = strings.TrimRight(apiPrefix, "/")
+	assetPrefix = strings.TrimRight(assetPrefix, "/")
+
+	mux.HandleFunc("GET "+apiPrefix, func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.List()
 		if err != nil {
 			http.Error(w, "Could not list themes", http.StatusInternalServerError)
@@ -618,7 +641,7 @@ func Register(mux *http.ServeMux, store *Store, onDelete func(ctx context.Contex
 		json.NewEncoder(w).Encode(map[string]any{"themes": list})
 	})
 
-	mux.HandleFunc("POST /themes", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST "+apiPrefix, func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
 		mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		var (
@@ -704,7 +727,7 @@ func Register(mux *http.ServeMux, store *Store, onDelete func(ctx context.Contex
 		json.NewEncoder(w).Encode(created)
 	})
 
-	mux.HandleFunc("DELETE /themes/{slug}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("DELETE "+apiPrefix+"/{slug}", func(w http.ResponseWriter, r *http.Request) {
 		slug := r.PathValue("slug")
 		if err := store.Delete(slug); err != nil {
 			writeThemeError(w, err)
@@ -716,9 +739,9 @@ func Register(mux *http.ServeMux, store *Store, onDelete func(ctx context.Contex
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	mux.HandleFunc("GET /themes/chat/{slug}/{path...}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET "+assetPrefix+"/{slug}/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		slug := r.PathValue("slug")
-		if err := validateTargetSlug(slug); err != nil {
+		if err := store.validateTargetSlug(slug); err != nil {
 			http.Error(w, "Not found", http.StatusNotFound)
 			return
 		}

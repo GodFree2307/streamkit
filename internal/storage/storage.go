@@ -233,6 +233,30 @@ var baseMigrations = []Migration{
 		);
 		CREATE INDEX IF NOT EXISTS idx_alert_rules_event_type ON alert_rules (event_type, enabled);`,
 	},
+	{
+		Version: 9,
+		SQL: `CREATE TABLE IF NOT EXISTS goal_settings (
+			id                 INTEGER PRIMARY KEY CHECK (id = 1),
+			title              TEXT NOT NULL DEFAULT 'Сбор на новый микрофон',
+			target_amount      REAL NOT NULL DEFAULT 10000,
+			start_offset       REAL NOT NULL DEFAULT 0,
+			currency           TEXT NOT NULL DEFAULT 'RUB',
+			currency_format    TEXT NOT NULL DEFAULT 'symbol',
+			include_gifts      INTEGER NOT NULL DEFAULT 1,
+			since_timestamp    TEXT NOT NULL DEFAULT '',
+			source_mode        TEXT NOT NULL DEFAULT 'ledger',
+			external_provider  TEXT NOT NULL DEFAULT '',
+			external_url       TEXT NOT NULL DEFAULT '',
+			theme              TEXT NOT NULL DEFAULT 'classic',
+			bar_color          TEXT NOT NULL DEFAULT '#abf2d0',
+			track_color        TEXT NOT NULL DEFAULT '#24222c',
+			text_color         TEXT NOT NULL DEFAULT '#f2eff8',
+			bg_color           TEXT NOT NULL DEFAULT '#14131a',
+			show_percent       INTEGER NOT NULL DEFAULT 1,
+			show_remaining     INTEGER NOT NULL DEFAULT 0,
+			updated_at         TEXT NOT NULL DEFAULT ''
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {
