@@ -1010,3 +1010,52 @@ func TestCountersRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestSpecialOverlaysRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "overlays.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	server := handler(ctx, db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/end-stream", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/overlay/raid", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/overlays/end-stream", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/overlays/raid", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/end-stream", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/overlay/raid", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/overlays/end-stream", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/overlays/raid", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/overlays/media", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/overlays/end-stream", `{"enabled":false}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/overlays/end-stream", `{"enabled":false}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/overlays/end-stream", `{"enabled":false,"triggerMode":"single","singleThreshold":5000,"countdownSeconds":30,"obsAction":"none"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/overlays/end-stream/cancel", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/overlays/end-stream/cancel", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/overlays/end-stream/test", `{"countdownSeconds":5}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/overlays/end-stream/reset-cumulative", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/overlays/end-stream/reset-cumulative", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPut, "http://" + address + "/overlays/raid", `{"enabled":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/overlays/raid", `{"enabled":true,"minViewers":1,"durationSeconds":8,"animation":"burst"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/overlays/raid/test", `{"user":"Tester","viewers":15}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/overlays/raid/test", `{"user":"Tester","viewers":15}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/overlays/media", "", "http://evil.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
