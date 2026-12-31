@@ -209,11 +209,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `donate_stat_widgets` table; no new Twitch scopes.
 - **Depends on:** 1.6, 2.1
 - **Deliverables:**
-  - [ ] Support widget modes: top donors, biggest donation, latest donation, recent list, period total, and rotating multi-block carousel.
-  - [ ] Support time windows: current stream, today, this week, this month, last 7 days, last 30 days, and all time.
-  - [ ] Ship visual presets (list, single-line ticker, podium, card, neon, gold frame) with options for anonymous donors, max name length, currency format, colors, and sequential vs simultaneous ranking reveal.
-  - [ ] Add automated triggers (OBS overlay flash, sound, and/or chat message) for step/target thresholds, new record (`{previous}`), and new leaderboard leader.
-  - [ ] Add end-of-stream summary template supporting `{donors}`, `{total}`, `{count}`, `{top}`, `{biggest}`, and `{date}`.
+  - [x] Support widget modes: top donors, biggest donation, latest donation, recent list, period total, and rotating multi-block carousel.
+  - [x] Support time windows: current stream, today, this week, this month, last 7 days, last 30 days, and all time.
+  - [x] Ship visual presets (list, single-line ticker, podium, card, neon, gold frame) with options for anonymous donors, max name length, currency format, colors, and sequential vs simultaneous ranking reveal.
+  - [x] Add automated triggers (OBS overlay flash, sound, and/or chat message) for step/target thresholds, new record (`{previous}`), and new leaderboard leader.
+  - [x] Add end-of-stream summary template supporting `{donors}`, `{total}`, `{count}`, `{top}`, `{biggest}`, and `{date}`.
 - **Done when:** Aggregation queries pass unit tests across time zones and alias merges, and widgets live-update on new donations without reload.
 
 ### 2.5 Donation History, Donor Curation & CSV Export
@@ -428,7 +428,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Done |
 | 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Done |
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Done |
-| 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Planned |
+| 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Done |
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Planned |
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Planned |
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Planned |

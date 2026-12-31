@@ -426,3 +426,21 @@ func TestEventAutoRepliesAndBurstSpacing(t *testing.T) {
 		t.Fatal("demo message should not trigger live bot send")
 	}
 }
+
+func TestSendMessageSanitizesAndEnqueues(t *testing.T) {
+	var nilSvc *Service
+	if nilSvc.SendMessage("hello") {
+		t.Fatal("nil service must return false")
+	}
+	svc := &Service{queue: make(chan queuedMessage, 4)}
+	if svc.SendMessage("   \r\n\t\x00  ") {
+		t.Fatal("empty/control-only message must be rejected")
+	}
+	if !svc.SendMessage("Привет\nмир\x07!") {
+		t.Fatal("expected valid message to be enqueued")
+	}
+	got := <-svc.queue
+	if got.text != "Привет мир!" || got.replyToID != "" {
+		t.Fatalf("queued = %+v, want text=%q replyToID=%q", got, "Привет мир!", "")
+	}
+}
