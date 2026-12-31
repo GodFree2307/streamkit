@@ -285,11 +285,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `credits_settings`; local backgrounds/music under `media/credits/`; no new Twitch scopes.
 - **Depends on:** 1.3, 2.1, 3.1
 - **Deliverables:**
-  - [ ] Auto-collect sections from local DB: followers, subscribers, gift-sub givers, raiders, cheerers, donors, top chatters, first chatter, moderators, achievement earners, gacha leaders (hooks filled in Phase 4), plus custom manual sections.
-  - [ ] Provide per-section toggles, custom titles, item limits, sorting/order, nickname exclusions, and automatic bot filtering.
-  - [ ] Support bottom-to-top scroll (by duration or speed) and paged mode; configurable header/footer/subtitle, columns, fonts, colors, image/video background with dim, and background music with volume.
-  - [ ] Support triggering on OBS source activation, chat command (`!credits`), or OBS scene switch.
-  - [ ] Export recap image in social aspect ratios: 4:5 (`1080x1350`), 1:1 (`1080x1080`), and 9:16 (`1080x1920`).
+  - [x] Auto-collect sections from local DB: followers, subscribers, gift-sub givers, raiders, cheerers, donors, top chatters, first chatter, moderators, achievement earners, gacha leaders (hooks filled in Phase 4), plus custom manual sections.
+  - [x] Provide per-section toggles, custom titles, item limits, sorting/order, nickname exclusions, and automatic bot filtering.
+  - [x] Support bottom-to-top scroll (by duration or speed) and paged mode; configurable header/footer/subtitle, columns, fonts, colors, image/video background with dim, and background music with volume.
+  - [x] Support triggering on OBS source activation, chat command (`!credits`), or OBS scene switch.
+  - [x] Export recap image in social aspect ratios: 4:5 (`1080x1350`), 1:1 (`1080x1080`), and 9:16 (`1080x1920`).
 - **Done when:** Credits data merges live session records accurately with bots excluded, and all three export aspect ratios produce valid downloadable PNG images.
 
 ### 3.5 Live Twitch Polls & Predictions Overlay
@@ -433,7 +433,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Done |
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Done |
 | 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Done |
-| 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Planned |
+| 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Done |
 | 3.5 | Live Twitch Polls & Predictions | `polls`, `twitch` | `/overlay/polls` | `+channel:read:polls`, `channel:read:predictions` | 1.4, 2.1 | Planned |
 | 3.6 | Backups, Restore & Portability | `backup`, `storage` | Dashboard Backups tab | — | 0 | Planned |
 | 4.1 | Quote Book & Media Queue | `media`, `twitch`, `obs`, `bot`, `storage` | `/overlay/media`, `/dock/media` | `+channel:manage:redemptions` | 1.6, 2.1, 3.1 | Planned |

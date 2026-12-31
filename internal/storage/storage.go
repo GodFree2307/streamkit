@@ -401,6 +401,14 @@ var baseMigrations = []Migration{
 			updated_at  TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 15,
+		SQL: `CREATE TABLE IF NOT EXISTS credits_settings (
+			id          INTEGER PRIMARY KEY CHECK (id = 1),
+			config_json TEXT NOT NULL,
+			updated_at  TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

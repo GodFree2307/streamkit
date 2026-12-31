@@ -26,24 +26,28 @@ body { margin: 0; }
 .sidebar {
   position: sticky;
   top: 20px;
-  padding: 18px 14px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 16px 12px;
   background: #191820;
   border: 1px solid #30303a;
   border-radius: 16px;
 }
-.sidebar-head { margin-bottom: 16px; padding: 0 6px; }
-.sidebar-head h1 { margin: 4px 0 0; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.03em; }
+.sidebar-head { margin-bottom: 12px; padding: 0 6px; }
+.sidebar-head h1 { margin: 4px 0 0; font-size: 1.25rem; line-height: 1.15; letter-spacing: -.03em; }
 .sidebar .tabs {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
 }
 .sidebar .tab {
   width: 100%;
+  min-height: 36px;
   text-align: left;
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 7px 12px;
+  font-size: .92rem;
 }
 .sidebar-footer {
   display: flex;
@@ -594,7 +598,9 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 #panel-counters .field > input,
 #panel-counters .field > select,
 #panel-overlays .field > input,
-#panel-overlays .field > select { flex: 0 0 auto; }
+#panel-overlays .field > select,
+#panel-credits .field > input,
+#panel-credits .field > select { flex: 0 0 auto; }
 .counter-preview-frame {
   width: 100%;
   height: 140px;
@@ -605,6 +611,13 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 .special-preview-frame {
   width: 100%;
   height: 220px;
+  border: 1px dashed rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: transparent;
+}
+.credits-preview-frame {
+  width: 100%;
+  height: 260px;
   border: 1px dashed rgba(255, 255, 255, .18);
   border-radius: 12px;
   background: transparent;
@@ -635,6 +648,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-obs" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-obs">OBS и сцены</button>
       <button id="tab-counters" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-counters">Счётчики и таймеры</button>
       <button id="tab-overlays" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-overlays">Спец-оверлеи</button>
+      <button id="tab-credits" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-credits">Титры и итоги</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -2901,6 +2915,202 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="ov-media-list" class="alerts-rule-list"></ul>
     </section>
   </div>
+  <div id="panel-credits" role="tabpanel" aria-labelledby="tab-credits" hidden>
+    <section aria-labelledby="cr-main-heading">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="cr-main-heading" style="margin:0;">Титры и итоги стрима</h2>
+        <span class="don-badge">1920×1080</span>
+      </div>
+      <p id="cr-stats" class="meta">Загружаем сводку по стриму…</p>
+      <iframe id="cr-preview-frame" class="credits-preview-frame" src="/overlay/credits?preview=1" title="Предпросмотр титров"></iframe>
+      <div class="row section-spacer">
+        <button id="cr-play" class="button-primary" type="button">Запустить титры</button>
+        <button id="cr-stop" class="button-danger" type="button">Остановить</button>
+        <button id="cr-refresh" class="chip-btn" type="button">Обновить данные</button>
+        <button id="cr-add-obs" class="chip-btn" type="button">+ Добавить в OBS (1920×1080)</button>
+        <button id="cr-copy-url" class="chip-btn" type="button">Копировать ссылку</button>
+      </div>
+      <p id="cr-status" class="status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="cr-export-heading">
+      <h2 id="cr-export-heading">Карточка итогов для соцсетей (PNG)</h2>
+      <p class="hint">Локальный рендер без облаков и внешних сервисов: готовые размеры для постов и сторис.</p>
+      <div class="row">
+        <button class="chip-btn" type="button" data-cr-export="4:5">Скачать 4:5 (1080×1350)</button>
+        <button class="chip-btn" type="button" data-cr-export="1:1">Скачать 1:1 (1080×1080)</button>
+        <button class="chip-btn" type="button" data-cr-export="9:16">Скачать 9:16 (1080×1920)</button>
+      </div>
+      <p id="cr-export-status" class="status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="cr-settings-heading">
+      <h2 id="cr-settings-heading">Оформление и триггеры титров</h2>
+      <form id="cr-form">
+        <div class="field-grid">
+          <label class="field" for="cr-window">
+            Период данных
+            <select id="cr-window">
+              <option value="stream">Текущий стрим</option>
+              <option value="today">За сегодня</option>
+              <option value="all">За всё время</option>
+            </select>
+          </label>
+          <label class="field" for="cr-header">
+            Заголовок
+            <input id="cr-header" type="text" maxlength="100" value="СПАСИБО ЗА СТРИМ!">
+          </label>
+          <label class="field" for="cr-subtitle">
+            Подзаголовок
+            <input id="cr-subtitle" type="text" maxlength="180" value="Все, кто был сегодня с нами">
+          </label>
+          <label class="field" for="cr-footer">
+            Подпись внизу
+            <input id="cr-footer" type="text" maxlength="180" value="Увидимся на следующем эфире">
+          </label>
+          <label class="field" for="cr-playback">
+            Режим показа
+            <select id="cr-playback">
+              <option value="scroll">Плавная прокрутка</option>
+              <option value="paged">По страницам</option>
+            </select>
+          </label>
+          <label class="field advanced-only" for="cr-scroll-mode">
+            Расчёт прокрутки
+            <select id="cr-scroll-mode">
+              <option value="duration">По длительности (сек.)</option>
+              <option value="speed">По скорости (пикс./сек.)</option>
+            </select>
+          </label>
+          <label class="field" for="cr-duration">
+            Длительность (сек.)
+            <input id="cr-duration" type="number" min="5" max="600" value="45">
+          </label>
+          <label class="field advanced-only" for="cr-speed">
+            Скорость (пикс./сек.)
+            <input id="cr-speed" type="number" min="10" max="400" value="60">
+          </label>
+          <label class="field advanced-only" for="cr-page-sec">
+            Время страницы (сек.)
+            <input id="cr-page-sec" type="number" min="2" max="60" value="6">
+          </label>
+          <label class="field" for="cr-cols">
+            Колонки (1–4)
+            <input id="cr-cols" type="number" min="1" max="4" value="2">
+          </label>
+          <label class="field" for="cr-font">
+            Шрифт
+            <select id="cr-font">
+              <option value="system">Системный (без засечек)</option>
+              <option value="display">Крупный заголовочный</option>
+              <option value="serif">С засечками</option>
+              <option value="mono">Моноширинный</option>
+            </select>
+          </label>
+          <label class="field" for="cr-accent">
+            Акцентный цвет
+            <input id="cr-accent" type="color" value="#abf2d0">
+          </label>
+          <label class="field" for="cr-text-color">
+            Цвет текста
+            <input id="cr-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="field" for="cr-bg-color">
+            Цвет фона
+            <input id="cr-bg-color" type="color" value="#14131a">
+          </label>
+          <label class="field advanced-only" for="cr-bg-media">
+            Фоновое фото/видео
+            <select id="cr-bg-media">
+              <option value="">Без фона (градиент)</option>
+            </select>
+          </label>
+          <label class="field advanced-only" for="cr-bg-dim">
+            Затемнение фона (%)
+            <input id="cr-bg-dim" type="number" min="0" max="95" value="55">
+          </label>
+          <label class="field advanced-only" for="cr-music-media">
+            Фоновая музыка
+            <select id="cr-music-media">
+              <option value="">Без музыки</option>
+            </select>
+          </label>
+          <label class="field advanced-only" for="cr-music-vol">
+            Громкость музыки (%)
+            <input id="cr-music-vol" type="number" min="0" max="100" value="50">
+          </label>
+          <label class="field advanced-only" for="cr-excluded">
+            Скрыть ники (через запятую)
+            <input id="cr-excluded" type="text" placeholder="bot1, spammer">
+          </label>
+          <label class="field" for="cr-trigger-cmd">
+            Команда чата
+            <input id="cr-trigger-cmd" type="text" maxlength="32" value="!credits" placeholder="!credits">
+          </label>
+          <label class="field advanced-only" for="cr-trigger-role">
+            Кто может запускать
+            <select id="cr-trigger-role">
+              <option value="everyone">Все зрители</option>
+              <option value="subscriber">Подписчики</option>
+              <option value="vip">VIP</option>
+              <option value="moderator" selected>Модераторы</option>
+              <option value="broadcaster">Только стример</option>
+            </select>
+          </label>
+          <label class="field advanced-only" for="cr-trigger-scene">
+            Сцена OBS автозапуска
+            <input id="cr-trigger-scene" type="text" maxlength="120" placeholder="Credits">
+          </label>
+        </div>
+        <div class="row options-row section-spacer">
+          <label class="checkbox-row"><input id="cr-exclude-bots" type="checkbox" checked>Исключать ботов из глобального фильтра</label>
+          <label class="checkbox-row advanced-only"><input id="cr-trigger-source" type="checkbox" checked>Запускать при показе источника в OBS</label>
+        </div>
+
+        <div class="section-spacer">
+          <h3>Секции титров</h3>
+          <p class="hint">Включайте нужные блоки, меняйте заголовки, лимиты, сортировку и порядок показа.</p>
+          <ul id="cr-sections-list" class="alerts-rule-list"></ul>
+        </div>
+
+        <div class="row section-spacer">
+          <button type="submit" class="button-primary">Сохранить настройки</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="cr-custom-heading">
+      <h2 id="cr-custom-heading">Свои секции</h2>
+      <p class="hint">Добавьте благодарности вручную — например, команде монтажа, художникам или спонсорам.</p>
+      <ul id="cr-custom-list" class="alerts-rule-list"></ul>
+      <form id="cr-custom-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="cr-custom-title">
+            Название секции
+            <input id="cr-custom-title" type="text" maxlength="80" placeholder="Особая благодарность">
+          </label>
+          <label class="field" for="cr-custom-items">
+            Участники (по одному на строку)
+            <textarea id="cr-custom-items" rows="3" placeholder="Аня — обложка&#10;Макс — монтаж"></textarea>
+          </label>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit" class="button-secondary">Добавить секцию</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="advanced-only" aria-labelledby="cr-media-heading">
+      <h2 id="cr-media-heading">Медиафайлы для титров</h2>
+      <p class="hint">Локальные изображения, видео и аудио (PNG, JPG, GIF, WebP, WebM, MP4, MP3, WAV, OGG до 25 МБ).</p>
+      <form id="cr-media-form" class="row">
+        <input id="cr-media-file" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.mp3,.wav,.ogg" aria-label="Медиафайл титров">
+        <button type="submit" class="button-secondary">Загрузить файл</button>
+      </form>
+      <p id="cr-media-status" class="status" role="status"></p>
+      <ul id="cr-media-list" class="alerts-rule-list"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -3038,7 +3248,8 @@ const osdSSETopics = [
   'alert.play', 'alert.skip', 'alert.status', 'goal.updated',
   'donatestats.updated', 'donatestats.flash', 'obs.status',
   'counter.updated', 'counter.deleted', 'counter.zero',
-  'overlay.endstream', 'overlay.raid'
+  'overlay.endstream', 'overlay.raid',
+  'credits.play', 'credits.stop', 'credits.settings'
 ]
 function dispatchOSDTopic(topic, data) {
   if (topic === 'chat.status') {
@@ -3093,5 +3304,6 @@ for (const tab of tabs) {
 <script src="/obs.js"></script>
 <script src="/counters.js"></script>
 <script src="/overlays.js"></script>
+<script src="/credits.js"></script>
 <script src="/onboarding.js"></script>
 </html>

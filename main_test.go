@@ -1059,3 +1059,47 @@ func TestSpecialOverlaysRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestCreditsRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "credits.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	server := handler(ctx, db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/credits", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/credits/settings", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/credits/data", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/credits", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/credits/settings", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/credits/data", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/credits/media", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/credits/settings", `{"headerTitle":"Hi"}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/credits/settings", `{"headerTitle":"Hi"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/credits/settings", `{"headerTitle":"Hi","playbackMode":"scroll","durationSeconds":30,"columns":2}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/credits/play", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/credits/play", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/credits/stop", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/credits/stop", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/credits/export", `{"ratio":"4:5"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/credits/export", `{"ratio":"4:5"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/credits/media", "", "http://evil.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
