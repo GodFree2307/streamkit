@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Статистика донатов</title>
+<style>
+:root {
+  color-scheme: dark;
+  background: transparent;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  --ds-bg: #14131a;
+  --ds-card: #1c1b24;
+  --ds-text: #f2eff8;
+  --ds-accent: #abf2d0;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  color: var(--ds-text);
+}
+.ds-root {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: flex-start;
+}
+.ds-shell {
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  box-sizing: border-box;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.ds-shell[data-preset="neon"] {
+  border: 2px solid var(--ds-accent);
+  box-shadow: 0 0 22px rgba(171, 242, 208, 0.32), inset 0 0 16px rgba(171, 242, 208, 0.08);
+}
+.ds-shell[data-preset="gold"] {
+  border: 2px solid #f4c95d;
+  box-shadow: 0 0 20px rgba(244, 201, 93, 0.25);
+}
+.ds-shell[data-preset="card"] {
+  text-align: center;
+  padding: 18px 20px;
+}
+.ds-shell[data-preset="ticker"] {
+  padding: 10px 14px;
+  border-radius: 999px;
+}
+.ds-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ds-shell[data-preset="ticker"] .ds-head {
+  display: none;
+}
+.ds-shell[data-preset="card"] .ds-head {
+  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ds-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.ds-shell[data-preset="gold"] .ds-title {
+  color: #f4c95d;
+}
+.ds-shell[data-preset="neon"] .ds-title {
+  color: var(--ds-accent);
+}
+.ds-meta {
+  font-size: 0.78rem;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.ds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--ds-card);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ds-shell[data-preset="gold"] .ds-row {
+  border-color: rgba(244, 201, 93, 0.28);
+}
+.ds-shell[data-preset="neon"] .ds-row {
+  border-color: rgba(171, 242, 208, 0.28);
+}
+.ds-rank {
+  min-width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ds-text);
+  font-variant-numeric: tabular-nums;
+}
+.ds-rank.is-1 { background: #f4c95d; color: #1b1605; }
+.ds-rank.is-2 { background: #d0d5df; color: #14171d; }
+.ds-rank.is-3 { background: #d4956a; color: #1f1108; }
+.ds-name-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-sub {
+  font-size: 0.8rem;
+  opacity: 0.78;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-accent);
+  white-space: nowrap;
+}
+.ds-shell[data-preset="gold"] .ds-amount {
+  color: #f4c95d;
+}
+.ds-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.ds-podium-slot {
+  background: var(--ds-card);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.ds-podium-slot.is-1 {
+  padding-top: 16px;
+  padding-bottom: 14px;
+  border-color: rgba(244, 201, 93, 0.65);
+}
+.ds-podium-slot.is-2 {
+  padding-top: 12px;
+  border-color: rgba(208, 213, 223, 0.45);
+}
+.ds-podium-slot.is-3 {
+  border-color: rgba(212, 149, 106, 0.45);
+}
+.ds-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+.ds-hero-value {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--ds-accent);
+  font-variant-numeric: tabular-nums;
+}
+.ds-shell[data-preset="gold"] .ds-hero-value {
+  color: #f4c95d;
+}
+.ds-hero-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.ds-hero-msg {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  max-width: 100%;
+  word-break: break-word;
+}
+.ds-ticker-viewport {
+  overflow: hidden;
+  white-space: nowrap;
+  width: 100%;
+}
+.ds-ticker-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding-right: 24px;
+  animation: dsTicker 18s linear infinite;
+}
+.ds-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-ticker-sep {
+  opacity: 0.45;
+}
+@keyframes dsTicker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ds-empty {
+  text-align: center;
+  padding: 14px 8px;
+  font-size: 0.9rem;
+  opacity: 0.72;
+}
+.ds-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ds-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: width 200ms ease, background-color 200ms ease;
+}
+.ds-dot.is-active {
+  width: 18px;
+  background: var(--ds-accent);
+}
+.ds-anim-item {
+  opacity: 0;
+  transform: translateY(8px);
+  animation: dsFadeUp 340ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes dsFadeUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ds-flash {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 620px);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(20, 19, 26, 0.96);
+  border: 2px solid var(--ds-accent);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  color: #f2eff8;
+  z-index: 40;
+  box-sizing: border-box;
+  animation: dsFlashIn 300ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.ds-flash[data-kind="record"],
+.ds-flash[data-kind="target"] {
+  border-color: #f4c95d;
+}
+.ds-flash-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ds-accent);
+  margin-bottom: 4px;
+}
+.ds-flash[data-kind="record"] .ds-flash-title,
+.ds-flash[data-kind="target"] .ds-flash-title {
+  color: #f4c95d;
+}
+.ds-flash-msg {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+@keyframes dsFlashIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+</style>
+<body>
+<div class="ds-root">
+  <div id="ds-shell" class="ds-shell" data-preset="list">
+    <div id="ds-head" class="ds-head">
+      <h1 id="ds-title" class="ds-title">Топ донатеров</h1>
+      <span id="ds-meta" class="ds-meta"></span>
+    </div>
+    <div id="ds-body"></div>
+    <div id="ds-dots" class="ds-dots" hidden></div>
+  </div>
+</div>
+<div id="ds-flash" class="ds-flash" hidden role="status" aria-live="polite">
+  <div id="ds-flash-title" class="ds-flash-title"></div>
+  <div id="ds-flash-msg" class="ds-flash-msg"></div>
+</div>
+<script>
+(() => {
+  const hexRE = /^#[0-9a-fA-F]{6}$/
+  const mediaAudioRE = /^\/alerts\/media\/[a-z0-9][a-z0-9._-]{0,63}\.(mp3|wav|ogg|flac|m4a)$/
+  const windowLabels = {
+    stream: 'текущий стрим',
+    today: 'сегодня',
+    week: 'неделя',
+    month: 'месяц',
+    last_7d: '7 дней',
+    last_30d: '30 дней',
+    all: 'всё время'
+  }
+
+  const parts = location.pathname.split('/').filter(Boolean)
+  const widgetId = decodeURIComponent(parts[parts.length - 1] || 'default')
+  const shellEl = document.querySelector('#ds-shell')
+  const titleEl = document.querySelector('#ds-title')
+  const metaEl = document.querySelector('#ds-meta')
+  const bodyEl = document.querySelector('#ds-body')
+  const dotsEl = document.querySelector('#ds-dots')
+  const flashEl = document.querySelector('#ds-flash')
+  const flashTitleEl = document.querySelector('#ds-flash-title')
+  const flashMsgEl = document.querySelector('#ds-flash-msg')
+
+  let currentData = null
+  let blockIndex = 0
+  let rotateTimer = null
+  let flashTimer = null
+
+  function clearEl(el) {
+    while (el.firstChild) el.removeChild(el.firstChild)
+  }
+
+  function safeHex(raw, fallback, allowTransparent) {
+    if (allowTransparent && typeof raw === 'string' && raw.toLowerCase() === 'transparent') {
+      return 'transparent'
+    }
+    return typeof raw === 'string' && hexRE.test(raw) ? raw : fallback
+  }
+
+  function animDelay(idx, revealMode) {
+    return revealMode === 'sequential' ? `${idx * 130}ms` : '0ms'
+  }
+
+  function makeRankBadge(rank) {
+    const span = document.createElement('span')
+    span.className = rank <= 3 ? `ds-rank is-${rank}` : 'ds-rank'
+    span.textContent = String(rank)
+    return span
+  }
+
+  function renderPodium(block, revealMode) {
+    const wrap = document.createElement('div')
+    wrap.className = 'ds-podium'
+    const top3 = block.entries.slice(0, 3)
+    const order = top3.length >= 2 ? [1, 0, 2] : [0]
+    order.forEach((entryIdx, visualIdx) => {
+      const e = top3[entryIdx]
+      if (!e) return
+      const slot = document.createElement('div')
+      slot.className = `ds-podium-slot is-${e.rank} ds-anim-item`
+      slot.style.animationDelay = animDelay(visualIdx, revealMode)
+      const badge = makeRankBadge(e.rank)
+      const name = document.createElement('div')
+      name.className = 'ds-name'
+      name.style.maxWidth = '100%'
+      name.textContent = e.donorName || ''
+      const amt = document.createElement('div')
+      amt.className = 'ds-amount'
+      amt.textContent = e.formattedAmount || '0'
+      slot.append(badge, name, amt)
+      wrap.appendChild(slot)
+    })
+    bodyEl.appendChild(wrap)
+  }
+
+  function renderTicker(block) {
+    const viewport = document.createElement('div')
+    viewport.className = 'ds-ticker-viewport'
+    const track = document.createElement('div')
+    track.className = 'ds-ticker-track'
+    const makeItems = () => {
+      const frag = document.createDocumentFragment()
+      const label = document.createElement('span')
+      label.className = 'ds-ticker-item'
+      label.style.color = 'var(--ds-accent)'
+      label.textContent = `${block.title || 'Статистика'}:`
+      frag.appendChild(label)
+      if (!block.entries.length) {
+        const empty = document.createElement('span')
+        empty.className = 'ds-ticker-item'
+        empty.textContent = block.mode === 'period_total' ? (block.formattedTotal || '0') : 'пока нет донатов'
+        frag.appendChild(empty)
+      } else {
+        block.entries.forEach((e, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement('span')
+            sep.className = 'ds-ticker-sep'
+            sep.textContent = '•'
+            frag.appendChild(sep)
+          }
+          const item = document.createElement('span')
+          item.className = 'ds-ticker-item'
+          const rankPart = block.mode === 'top_donors' ? `${e.rank}. ` : ''
+          item.textContent = `${rankPart}${e.donorName} — ${e.formattedAmount}`
+          frag.appendChild(item)
+        })
+      }
+      return frag
+    }
+    track.appendChild(makeItems())
+    const spacer = document.createElement('span')
+    spacer.className = 'ds-ticker-sep'
+    spacer.textContent = '·'
+    track.appendChild(spacer)
+    track.appendChild(makeItems())
+    viewport.appendChild(track)
+    bodyEl.appendChild(viewport)
+  }
+
+  function renderHero(block, revealMode) {
+    const hero = document.createElement('div')
+    hero.className = 'ds-hero ds-anim-item'
+    hero.style.animationDelay = animDelay(0, revealMode)
+    if (block.mode === 'period_total') {
+      const val = document.createElement('div')
+      val.className = 'ds-hero-value'
+      val.textContent = block.formattedTotal || '0'
+      const sub = document.createElement('div')
+      sub.className = 'ds-meta'
+      sub.textContent = `Донатов: ${block.donationCount || 0} · Донатеров: ${block.donorCount || 0}`
+      hero.append(val, sub)
+    } else if (block.entries.length) {
+      const e = block.entries[0]
+      const val = document.createElement('div')
+      val.className = 'ds-hero-value'
+      val.textContent = e.formattedAmount || '0'
+      const name = document.createElement('div')
+      name.className = 'ds-hero-name'
+      name.textContent = e.donorName || ''
+      hero.append(val, name)
+      if (e.message) {
+        const msg = document.createElement('div')
+        msg.className = 'ds-hero-msg'
+        msg.textContent = e.message
+        hero.appendChild(msg)
+      }
+    } else {
+      const empty = document.createElement('div')
+      empty.className = 'ds-empty'
+      empty.textContent = 'Пока нет донатов за выбранный период.'
+      hero.appendChild(empty)
+    }
+    bodyEl.appendChild(hero)
+  }
+
+  function renderList(block, revealMode) {
+    const ul = document.createElement('ul')
+    ul.className = 'ds-list'
+    block.entries.forEach((e, idx) => {
+      const li = document.createElement('li')
+      li.className = 'ds-row ds-anim-item'
+      li.style.animationDelay = animDelay(idx, revealMode)
+      const rank = makeRankBadge(e.rank)
+      const nameCol = document.createElement('div')
+      nameCol.className = 'ds-name-col'
+      const name = document.createElement('span')
+      name.className = 'ds-name'
+      name.textContent = e.donorName || ''
+      nameCol.appendChild(name)
+      if (e.message) {
+        const msg = document.createElement('span')
+        msg.className = 'ds-sub'
+        msg.textContent = e.message
+        nameCol.appendChild(msg)
+      } else if (block.mode === 'top_donors' && e.count > 1) {
+        const cnt = document.createElement('span')
+        cnt.className = 'ds-sub'
+        cnt.textContent = `донатов: ${e.count}`
+        nameCol.appendChild(cnt)
+      } else if (e.isGift && e.giftName) {
+        const gift = document.createElement('span')
+        gift.className = 'ds-sub'
+        gift.textContent = `подарок: ${e.giftName}`
+        nameCol.appendChild(gift)
+      }
+      const amt = document.createElement('span')
+      amt.className = 'ds-amount'
+      amt.textContent = e.formattedAmount || '0'
+      li.append(rank, nameCol, amt)
+      ul.appendChild(li)
+    })
+    bodyEl.appendChild(ul)
+  }
+
+  function renderActiveBlock() {
+    if (!currentData || !currentData.widget) return
+    const w = currentData.widget
+    const blocks = Array.isArray(currentData.blocks) ? currentData.blocks : []
+    if (!blocks.length) return
+    if (blockIndex >= blocks.length) blockIndex = 0
+    const block = blocks[blockIndex]
+
+    shellEl.dataset.preset = w.preset || 'list'
+    const bg = safeHex(w.bgColor, '#14131a', true)
+    const card = safeHex(w.cardColor, '#1c1b24', true)
+    const text = safeHex(w.textColor, '#f2eff8', false)
+    const accent = safeHex(w.accentColor, '#abf2d0', false)
+    document.documentElement.style.setProperty('--ds-bg', bg)
+    document.documentElement.style.setProperty('--ds-card', card)
+    document.documentElement.style.setProperty('--ds-text', text)
+    document.documentElement.style.setProperty('--ds-accent', accent)
+    if (bg === 'transparent') {
+      shellEl.style.borderColor = 'transparent'
+      shellEl.style.boxShadow = 'none'
+    } else {
+      shellEl.style.borderColor = ''
+      shellEl.style.boxShadow = ''
+    }
+
+    titleEl.textContent = (w.mode === 'carousel' ? block.title : (w.title || block.title)) || 'Топ донатеров'
+    const winLabel = windowLabels[w.window] || w.window || ''
+    metaEl.textContent = winLabel ? `${winLabel} · ${block.formattedTotal || '0'}` : (block.formattedTotal || '')
+
+    clearEl(bodyEl)
+    if (w.preset === 'ticker') {
+      renderTicker(block)
+    } else if (block.mode === 'period_total' || block.mode === 'biggest' || block.mode === 'latest' || w.preset === 'card') {
+      renderHero(block, w.revealMode)
+    } else if (!block.entries || !block.entries.length) {
+      const empty = document.createElement('div')
+      empty.className = 'ds-empty'
+      empty.textContent = 'Пока нет донатов за выбранный период.'
+      bodyEl.appendChild(empty)
+    } else if (w.preset === 'podium') {
+      renderPodium(block, w.revealMode)
+    } else {
+      renderList(block, w.revealMode)
+    }
+
+    clearEl(dotsEl)
+    if (blocks.length > 1) {
+      dotsEl.hidden = false
+      blocks.forEach((_, idx) => {
+        const dot = document.createElement('span')
+        dot.className = idx === blockIndex ? 'ds-dot is-active' : 'ds-dot'
+        dotsEl.appendChild(dot)
+      })
+    } else {
+      dotsEl.hidden = true
+    }
+  }
+
+  function scheduleRotation() {
+    if (rotateTimer) {
+      clearInterval(rotateTimer)
+      rotateTimer = null
+    }
+    if (!currentData || !currentData.blocks || currentData.blocks.length <= 1) return
+    const sec = Math.max(3, Math.min(120, Number(currentData.widget && currentData.widget.carouselIntervalSec) || 8))
+    rotateTimer = setInterval(() => {
+      if (!currentData || !currentData.blocks || currentData.blocks.length <= 1) return
+      blockIndex = (blockIndex + 1) % currentData.blocks.length
+      renderActiveBlock()
+    }, sec * 1000)
+  }
+
+  function playChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext
+      if (!Ctx) return
+      const ctx = new Ctx()
+      const notes = [523.25, 659.25, 783.99]
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.value = freq
+        const t = ctx.currentTime + i * 0.08
+        gain.gain.setValueAtTime(0.001, t)
+        gain.gain.exponentialRampToValueAtTime(0.12, t + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.36)
+      })
+    } catch {
+      // AudioContext may be blocked prior to gesture in preview iframes.
+    }
+  }
+
+  function playFlashSound(sound) {
+    if (!sound || sound === 'none') return
+    if (sound === 'chime') {
+      playChime()
+      return
+    }
+    if (mediaAudioRE.test(sound)) {
+      try {
+        const audio = new Audio(sound)
+        audio.volume = 0.75
+        audio.play().catch(() => {})
+      } catch {
+        // Ignore playback restrictions.
+      }
+    }
+  }
+
+  function showFlash(ev) {
+    if (!ev || typeof ev !== 'object') return
+    flashEl.dataset.kind = ev.kind || 'record'
+    flashTitleEl.textContent = ev.title || 'Событие донатов'
+    flashMsgEl.textContent = ev.message || ''
+    flashEl.hidden = false
+    playFlashSound(ev.sound)
+    if (flashTimer) clearTimeout(flashTimer)
+    const ms = Math.max(2000, Math.min(30000, Number(ev.durationMs) || 6000))
+    flashTimer = setTimeout(() => {
+      flashEl.hidden = true
+    }, ms)
+  }
+
+  async function loadData() {
+    try {
+      const resp = await fetch(`/donate/stats/data/${encodeURIComponent(widgetId)}`, { cache: 'no-store' })
+      if (!resp.ok) return
+      currentData = await resp.json()
+      renderActiveBlock()
+      scheduleRotation()
+    } catch {
+      // Ignore transient fetch errors.
+    }
+  }
+
+  function handleSSE(topic, data) {
+    if (topic === 'donatestats.updated') {
+      loadData()
+      return
+    }
+    if (topic === 'donatestats.flash') {
+      try {
+        showFlash(JSON.parse(data))
+      } catch {
+        // Ignore malformed payloads.
+      }
+    }
+  }
+
+  loadData()
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('donatestats.updated', ev => handleSSE('donatestats.updated', ev.data))
+    stream.addEventListener('donatestats.flash', ev => handleSSE('donatestats.flash', ev.data))
+  }
+})()
+</script>
+</html>

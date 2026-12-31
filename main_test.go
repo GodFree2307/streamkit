@@ -798,3 +798,46 @@ func TestGoalRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestDonateStatsRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "donatestats.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/donate/stats/default", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/donate/stats/default", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/stats/widgets", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/stats/data/default", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/stats/announcements", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/donate/stats/summary", "", "", http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/stats/widgets", `{"name":"X"}`, "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/stats/widgets", `{"name":"X"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/stats/widgets", `{"id":"sec-test","name":"X","mode":"recent","preset":"card","window":"today"}`, "http://" + address, http.StatusCreated},
+		{http.MethodPut, "http://" + address + "/donate/stats/widgets/sec-test", `{"name":"Y"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/donate/stats/widgets/sec-test", "", "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/donate/stats/announcements", `{"currency":"RUB"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/donate/stats/announcements", `{"currency":"RUB"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/stats/announcements/test", `{"kind":"record"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/stats/announcements/test", `{"kind":"record"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/donate/stats/summary/send", `{"chat":false,"flash":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/donate/stats/summary/send", `{"chat":false,"flash":true}`, "http://" + address, http.StatusOK},
+		{http.MethodDelete, "http://" + address + "/donate/stats/widgets/sec-test", "", "http://" + address, http.StatusNoContent},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}

@@ -257,6 +257,35 @@ var baseMigrations = []Migration{
 			updated_at         TEXT NOT NULL DEFAULT ''
 		);`,
 	},
+	{
+		Version: 10,
+		SQL: `CREATE TABLE IF NOT EXISTS donate_stat_widgets (
+			id                    TEXT PRIMARY KEY,
+			name                  TEXT NOT NULL,
+			mode                  TEXT NOT NULL DEFAULT 'top_donors',
+			window_kind           TEXT NOT NULL DEFAULT 'stream',
+			preset                TEXT NOT NULL DEFAULT 'list',
+			limit_count           INTEGER NOT NULL DEFAULT 5,
+			title                 TEXT NOT NULL DEFAULT '',
+			currency              TEXT NOT NULL DEFAULT 'RUB',
+			currency_format       TEXT NOT NULL DEFAULT 'symbol',
+			timezone              TEXT NOT NULL DEFAULT '',
+			include_gifts         INTEGER NOT NULL DEFAULT 1,
+			show_anonymous        INTEGER NOT NULL DEFAULT 1,
+			anonymous_label       TEXT NOT NULL DEFAULT 'Аноним',
+			show_messages         INTEGER NOT NULL DEFAULT 1,
+			max_name_length       INTEGER NOT NULL DEFAULT 24,
+			reveal_mode           TEXT NOT NULL DEFAULT 'simultaneous',
+			carousel_blocks_json  TEXT NOT NULL DEFAULT '["top_donors","biggest","latest","period_total"]',
+			carousel_interval_sec INTEGER NOT NULL DEFAULT 8,
+			bg_color              TEXT NOT NULL DEFAULT '#14131a',
+			card_color            TEXT NOT NULL DEFAULT '#1c1b24',
+			text_color            TEXT NOT NULL DEFAULT '#f2eff8',
+			accent_color          TEXT NOT NULL DEFAULT '#abf2d0',
+			created_at            TEXT NOT NULL,
+			updated_at            TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

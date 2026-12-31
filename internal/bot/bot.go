@@ -335,6 +335,15 @@ func (s *Service) enqueue(text, replyToID string) bool {
 	}
 }
 
+// SendMessage enqueues an outbound Twitch chat message through the bot's
+// sanitized, burst-paced delivery queue.
+func (s *Service) SendMessage(text string) bool {
+	if s == nil {
+		return false
+	}
+	return s.enqueue(text, "")
+}
+
 func (s *Service) sendLoop(ctx context.Context) {
 	var lastSent time.Time
 	for {
