@@ -197,6 +197,42 @@ var baseMigrations = []Migration{
 		);
 		CREATE INDEX IF NOT EXISTS idx_channel_events_created_at ON channel_events (created_at DESC);`,
 	},
+	{
+		Version: 8,
+		SQL: `CREATE TABLE IF NOT EXISTS alert_rules (
+			id                  TEXT PRIMARY KEY,
+			name                TEXT NOT NULL,
+			event_type          TEXT NOT NULL,
+			enabled             INTEGER NOT NULL DEFAULT 1,
+			priority            INTEGER NOT NULL DEFAULT 0,
+			min_amount          REAL NOT NULL DEFAULT 0,
+			exact_amount        REAL NOT NULL DEFAULT 0,
+			match_user          TEXT NOT NULL DEFAULT '',
+			match_tier          TEXT NOT NULL DEFAULT '',
+			duration_ms         INTEGER NOT NULL DEFAULT 6000,
+			media_url           TEXT NOT NULL DEFAULT '',
+			media_kind          TEXT NOT NULL DEFAULT '',
+			media_size          INTEGER NOT NULL DEFAULT 280,
+			sound_url           TEXT NOT NULL DEFAULT '',
+			volume              REAL NOT NULL DEFAULT 0.8,
+			text_template       TEXT NOT NULL DEFAULT '',
+			font_family         TEXT NOT NULL DEFAULT 'Segoe UI',
+			text_size           INTEGER NOT NULL DEFAULT 36,
+			text_color          TEXT NOT NULL DEFAULT '#f2eff8',
+			accent_color        TEXT NOT NULL DEFAULT '#abf2d0',
+			bg_color            TEXT NOT NULL DEFAULT '#14131a',
+			enter_anim          TEXT NOT NULL DEFAULT 'fade_up',
+			exit_anim           TEXT NOT NULL DEFAULT 'fade_down',
+			tts_engine          TEXT NOT NULL DEFAULT 'off',
+			tts_min_amount      REAL NOT NULL DEFAULT 0,
+			gift_hide_photo     INTEGER NOT NULL DEFAULT 0,
+			gift_hide_price     INTEGER NOT NULL DEFAULT 0,
+			gift_read_item_name INTEGER NOT NULL DEFAULT 1,
+			created_at          TEXT NOT NULL,
+			updated_at          TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_alert_rules_event_type ON alert_rules (event_type, enabled);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

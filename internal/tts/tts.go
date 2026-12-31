@@ -268,6 +268,56 @@ func (s *Service) loadAudio(id string) (audioEntry, bool) {
 	return entry, ok
 }
 
+// SynthesizeForAlert synthesizes text for an alert overlay using the requested engine
+// regardless of whether live chat TTS is enabled.
+func (s *Service) SynthesizeForAlert(ctx context.Context, engineID, text string) (PlayEvent, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return PlayEvent{}, errors.New("empty alert TTS text")
+	}
+	if utf8.RuneCountInString(text) > 500 {
+		text = string([]rune(text)[:500])
+	}
+	cfg := s.currentSettings()
+	engineID = strings.ToLower(strings.TrimSpace(engineID))
+	if engineID == "" {
+		engineID = cfg.Engine
+	}
+	engine, ok := s.engines[engineID]
+	if !ok {
+		engine = s.engines[EngineBrowser]
+		engineID = EngineBrowser
+	}
+	var yandexKey string
+	if engineID == EngineYandex {
+		yandexKey, _ = s.store.YandexAPIKey(ctx)
+	}
+	res, err := engine.Synthesize(ctx, SynthesizeRequest{
+		Text:      text,
+		Settings:  cfg,
+		YandexKey: yandexKey,
+	})
+	if err != nil {
+		return PlayEvent{}, err
+	}
+	id := "alert-tts-" + strings.ToLower(rand.Text())[:10]
+	ev := PlayEvent{
+		ID:         id,
+		Text:       text,
+		Engine:     engineID,
+		Mode:       "browser",
+		Volume:     cfg.Volume,
+		Rate:       cfg.SpeechRate,
+		DurationMs: res.Duration.Milliseconds(),
+	}
+	if len(res.Audio) > 0 && res.ContentType != "" {
+		s.storeAudio(id, res.Audio, res.ContentType)
+		ev.Mode = "audio"
+		ev.AudioURL = "/tts/audio/" + id
+	}
+	return ev, nil
+}
+
 func (s *Service) Enqueue(item QueueItem) bool {
 	if strings.TrimSpace(item.Text) == "" {
 		return false

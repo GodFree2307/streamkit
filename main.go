@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/alerts"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donations"
@@ -93,6 +94,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	if err != nil {
 		panic(err)
 	}
+	alertsHTML, err := fs.ReadFile(files, "alerts.html")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	bus := new(events.Bus)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -158,12 +163,16 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		CachePath: emotesCachePathForDB(db),
 	})
 	botSvc := bot.Register(ctx, mux, db, bus, tw, bot.Options{})
-	tts.Register(ctx, mux, db, bus, tw, botSvc, emoteMgr, tts.Options{
+	ttsSvc := tts.Register(ctx, mux, db, bus, tw, botSvc, emoteMgr, tts.Options{
 		DataDir:                   dbDataDir(db),
 		OverlayHTML:               ttsHTML,
 		DisableRedemptionEventSub: true,
 	})
 	donations.Register(ctx, mux, db, bus, tw, donations.Options{})
+	alerts.Register(ctx, mux, db, bus, ttsSvc, alerts.Options{
+		DataDir:     dbDataDir(db),
+		OverlayHTML: alertsHTML,
+	})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)
 	})

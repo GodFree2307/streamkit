@@ -180,11 +180,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `alert_rules` table; local media files under app data dir `media/alerts/`; no new Twitch scopes.
 - **Depends on:** 1.7, 2.1
 - **Deliverables:**
-  - [ ] Implement serial alert queue with pause, skip, replay, configurable duration, and test simulator ("test without real donation").
-  - [ ] Support donation amount tiers (e.g. ≥100, ≥500, ≥1000) with custom image/GIF/video, sound, volume, colors, font, text template (`{user}`, `{amount}`, `{message}`), and min amount threshold.
-  - [ ] Support multiple alert variants for a single Twitch event type (e.g. Prime sub vs Tier 1, or specific viewer override).
-  - [ ] Add dedicated gift-item settings (hide photo/price toggles, custom copy, item-name TTS readout).
-  - [ ] Provide independent media-size and text-size sliders, directional enter/exit animations, TTS engine selector (provider voice / Piper / Vosk / Yandex), and rule import from DA / DonatePay / DonateX.
+  - [x] Implement serial alert queue with pause, skip, replay, configurable duration, and test simulator ("test without real donation").
+  - [x] Support donation amount tiers (e.g. ≥100, ≥500, ≥1000) with custom image/GIF/video, sound, volume, colors, font, text template (`{user}`, `{amount}`, `{message}`), and min amount threshold.
+  - [x] Support multiple alert variants for a single Twitch event type (e.g. Prime sub vs Tier 1, or specific viewer override).
+  - [x] Add dedicated gift-item settings (hide photo/price toggles, custom copy, item-name TTS readout).
+  - [x] Provide independent media-size and text-size sliders, directional enter/exit animations, TTS engine selector (provider voice / Piper / Vosk / Yandex), and rule import from DA / DonatePay / DonateX.
 - **Done when:** Tier matching selects the highest qualifying rule, queue controls work mid-playback, and mock alerts render safely in `/overlay/donate/alerts`.
 
 ### 2.3 Fundraising Goal Overlay
@@ -423,10 +423,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 1.4 | Multi-Screen Chat Overlays & Themes | `chat`, `themes`, `storage` | `/overlay/chat/<id>`, `/chat.html` | — | 1.1, 1.3 | Done |
 | 1.5 | Emotes & Animated GIFs | `emotes`, `chat` | `/overlay/chat/<id>` | — | 1.1, 1.4 | Done |
 | 1.6 | Chat Bot (Commands, Timers, Replies) | `bot`, `twitch`, `storage` | Dashboard Bot tab | `+user:write:chat` (opt. `user:bot`) | 1.2, 1.3 | Done |
-| 1.7 | Chat Text-to-Speech (TTS) | `tts`, `bot`, `storage` | `/overlay/tts` | opt. `channel:read:redemptions` | 1.2, 1.5, 1.6 | In Review (PR #11) |
+| 1.7 | Chat Text-to-Speech (TTS) | `tts`, `bot`, `storage` | `/overlay/tts` | opt. `channel:read:redemptions` | 1.2, 1.5, 1.6 | Done |
 | 1.8 | Streamer Onboarding, UX Polish & Windows Packaging | `tray`, `twitch`, `main.go`, `web/*` | Sidebar UI, Setup Wizard, Windows Tray | — | 1.1–1.7 | Done |
 | 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Done |
-| 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Planned |
+| 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Done |
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Planned |
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Planned |
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Planned |
