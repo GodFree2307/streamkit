@@ -29,6 +29,8 @@ const (
 	ScopeReadFollowers   = "moderator:read:followers"
 	ScopeReadSubs        = "channel:read:subscriptions"
 	ScopeReadBits        = "bits:read"
+	ScopeReadPolls       = "channel:read:polls"
+	ScopeReadPredictions = "channel:read:predictions"
 	scope                = ScopeReadChat
 	issuer               = "https://id.twitch.tv/oauth2"
 	clientKey            = "twitch.client"
@@ -48,6 +50,8 @@ var (
 		ScopeReadFollowers:   true,
 		ScopeReadSubs:        true,
 		ScopeReadBits:        true,
+		ScopeReadPolls:       true,
+		ScopeReadPredictions: true,
 	}
 )
 

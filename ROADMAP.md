@@ -300,9 +300,9 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** Progressive Twitch scopes: `channel:read:polls`, `channel:read:predictions`.
 - **Depends on:** 1.4, 2.1
 - **Deliverables:**
-  - [ ] Subscribe to EventSub poll and prediction lifecycle events (`begin`, `progress`, `end`).
-  - [ ] Render live vote/point counts, percentages, progress bars, countdown timer, winner highlight, and configurable post-end auto-hide delay.
-  - [ ] Support built-in styles plus custom theme packages via `internal/themes`.
+  - [x] Subscribe to EventSub poll and prediction lifecycle events (`begin`, `progress`, `end`).
+  - [x] Render live vote/point counts, percentages, progress bars, countdown timer, winner highlight, and configurable post-end auto-hide delay.
+  - [x] Support built-in styles plus custom theme packages via `internal/themes`.
 - **Done when:** Simulated `begin`/`progress`/`end` EventSub payloads animate percentages accurately and auto-hide after completion.
 
 ### 3.6 Backups, Restore & Portability
@@ -434,7 +434,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Done |
 | 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Done |
 | 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Done |
-| 3.5 | Live Twitch Polls & Predictions | `polls`, `twitch` | `/overlay/polls` | `+channel:read:polls`, `channel:read:predictions` | 1.4, 2.1 | Planned |
+| 3.5 | Live Twitch Polls & Predictions | `polls`, `twitch` | `/overlay/polls` | `+channel:read:polls`, `channel:read:predictions` | 1.4, 2.1 | Done |
 | 3.6 | Backups, Restore & Portability | `backup`, `storage` | Dashboard Backups tab | — | 0 | Planned |
 | 4.1 | Quote Book & Media Queue | `media`, `twitch`, `obs`, `bot`, `storage` | `/overlay/media`, `/dock/media` | `+channel:manage:redemptions` | 1.6, 2.1, 3.1 | Planned |
 | 4.2 | Viewer Achievements System | `achievements`, `bot`, `storage` | `/overlay/achievements` | — | 1.3, 1.6, 2.1 | Planned |
