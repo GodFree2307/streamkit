@@ -591,3 +591,99 @@ func TestBotAndUpgradeEndpointsEnforceHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestTTSEndpointsEnforceHostAndOriginAndWireSkipBuiltin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "tts.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/tts", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/tts", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/settings", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/status", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/bans", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/tts/voices", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/tts/settings", `{"engine":"browser"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/tts/skip", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/tts/test", `{"text":"Привет"}`, "http://" + address, http.StatusAccepted},
+		{http.MethodPost, "http://" + address + "/tts/bans", `{"login":"muted_user"}`, "http://" + address, http.StatusCreated},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+
+	// Verify !ttsskip built-in command is registered on the shared bot registry.
+	bw := httptest.NewRecorder()
+	server.ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "http://"+address+"/bot/commands", nil))
+	if bw.Code != http.StatusOK || !strings.Contains(bw.Body.String(), `"!ttsskip"`) {
+		t.Fatalf("expected !ttsskip builtin in /bot/commands, got %d %s", bw.Code, bw.Body.String())
+	}
+}
+
+func TestFaviconAndAppInfoUpdateCheck(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "appinfo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	fw := httptest.NewRecorder()
+	server.ServeHTTP(fw, httptest.NewRequest(http.MethodGet, "http://"+address+"/favicon.ico", nil))
+	if fw.Code != http.StatusOK || fw.Header().Get("Content-Type") != "image/x-icon" || fw.Body.Len() < 32 {
+		t.Fatalf("GET /favicon.ico = %d type=%q len=%d", fw.Code, fw.Header().Get("Content-Type"), fw.Body.Len())
+	}
+
+	sw := httptest.NewRecorder()
+	server.ServeHTTP(sw, httptest.NewRequest(http.MethodGet, "http://"+address+"/favicon.svg", nil))
+	if sw.Code != http.StatusOK {
+		t.Fatalf("GET /favicon.svg = %d", sw.Code)
+	}
+
+	if !isNewerVersion("v1.0.0", "v1.2.0") || isNewerVersion("v1.2.0", "v1.2.0") || isNewerVersion("dev", "v9.9.9") {
+		t.Fatal("isNewerVersion comparison failed")
+	}
+
+	relSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v2.0.0","html_url":"https://github.com/GodFree2307/streamkit/releases/tag/v2.0.0"}`))
+	}))
+	defer relSrv.Close()
+
+	prevVer, prevBase := appVersion, releasesBaseURL
+	appVersion, releasesBaseURL = "v1.0.0", relSrv.URL
+	defer func() { appVersion, releasesBaseURL = prevVer, prevBase }()
+
+	iw := httptest.NewRecorder()
+	newAppInfoHandler(relSrv.Client()).ServeHTTP(iw, httptest.NewRequest(http.MethodGet, "/app/info", nil))
+	if iw.Code != http.StatusOK || !strings.Contains(iw.Body.String(), `"updateAvailable":true`) || !strings.Contains(iw.Body.String(), `"v2.0.0"`) {
+		t.Fatalf("GET /app/info = %d %s", iw.Code, iw.Body.String())
+	}
+
+	// Hostile non-GitHub release URL is ignored.
+	evilSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v9.0.0","html_url":"https://evil.example/dl"}`))
+	}))
+	defer evilSrv.Close()
+	releasesBaseURL = evilSrv.URL
+	ew := httptest.NewRecorder()
+	newAppInfoHandler(evilSrv.Client()).ServeHTTP(ew, httptest.NewRequest(http.MethodGet, "/app/info", nil))
+	if strings.Contains(ew.Body.String(), `"updateAvailable":true`) {
+		t.Fatalf("expected non-GitHub release URL to be rejected: %s", ew.Body.String())
+	}
+}

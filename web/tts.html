@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Озвучка (TTS)</title>
+<style>
+:root {
+  color-scheme: dark;
+  background: transparent;
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+.unlock-btn {
+  margin: 12px;
+  padding: 8px 14px;
+  border: 1px solid #abf2d0;
+  border-radius: 10px;
+  background: rgba(16, 16, 20, .88);
+  color: #abf2d0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px;
+  padding: 8px 12px;
+  border: 1px solid #30303a;
+  border-radius: 10px;
+  background: rgba(16, 16, 20, .82);
+  color: #f2eff8;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #abf2d0;
+}
+.preview-dot.is-idle { background: #6b6678; }
+</style>
+<body>
+<div id="tts-root"></div>
+<script>
+(() => {
+  const root = document.querySelector('#tts-root')
+  const preview = new URLSearchParams(location.search).get('preview') === '1'
+  const audio = new Audio()
+  audio.preload = 'auto'
+
+  let volume = 0.85
+  let paused = false
+  let activeId = ''
+  let fallbackTimer = null
+  let unlockBtn = null
+  let previewText = null
+  let previewDot = null
+
+  if (preview) {
+    const pill = document.createElement('div')
+    pill.className = 'preview-pill'
+    previewDot = document.createElement('span')
+    previewDot.className = 'preview-dot is-idle'
+    previewText = document.createElement('span')
+    previewText.textContent = 'TTS: ожидание'
+    pill.append(previewDot, previewText)
+    root.append(pill)
+  }
+
+  function setPreview(text, speaking) {
+    if (!preview || !previewText || !previewDot) return
+    previewText.textContent = text
+    previewDot.classList.toggle('is-idle', !speaking)
+  }
+
+  function clearFallback() {
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer)
+      fallbackTimer = null
+    }
+  }
+
+  function sendComplete(id) {
+    if (!id) return
+    fetch('/tts/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    }).catch(() => {})
+  }
+
+  function stopPlayback() {
+    clearFallback()
+    activeId = ''
+    try {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    } catch {
+      // Ignore media reset errors.
+    }
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel()
+      } catch {
+        // Ignore speechSynthesis reset errors.
+      }
+    }
+    setPreview(paused ? 'TTS: на паузе' : 'TTS: ожидание', false)
+  }
+
+  function showUnlockButton(retryFn) {
+    if (unlockBtn) return
+    unlockBtn = document.createElement('button')
+    unlockBtn.type = 'button'
+    unlockBtn.className = 'unlock-btn'
+    unlockBtn.textContent = 'Включить звук TTS'
+    unlockBtn.addEventListener('click', () => {
+      unlockBtn.remove()
+      unlockBtn = null
+      if (retryFn) retryFn()
+    })
+    root.append(unlockBtn)
+  }
+
+  function finishCurrent(id) {
+    if (activeId !== id) return
+    clearFallback()
+    activeId = ''
+    setPreview(paused ? 'TTS: на паузе' : 'TTS: ожидание', false)
+    sendComplete(id)
+  }
+
+  function playAudio(ev) {
+    const id = ev.id
+    const src = typeof ev.audioUrl === 'string' && ev.audioUrl.startsWith('/tts/audio/') ? ev.audioUrl : ''
+    if (!src) {
+      finishCurrent(id)
+      return
+    }
+    audio.volume = volume
+    audio.src = src
+    audio.onended = () => finishCurrent(id)
+    audio.onerror = () => finishCurrent(id)
+    const startPromise = audio.play()
+    if (startPromise && typeof startPromise.catch === 'function') {
+      startPromise.catch(err => {
+        if (err && err.name === 'NotAllowedError') {
+          setPreview('TTS: нажмите для запуска звука', false)
+          showUnlockButton(() => {
+            if (activeId === id) {
+              audio.play().catch(() => finishCurrent(id))
+            }
+          })
+          return
+        }
+        finishCurrent(id)
+      })
+    }
+    const maxWait = Math.min(35000, Math.max(4000, (Number(ev.durationMs) || 5000) + 4000))
+    fallbackTimer = setTimeout(() => finishCurrent(id), maxWait)
+  }
+
+  function playBrowserSpeech(ev) {
+    const id = ev.id
+    const text = typeof ev.text === 'string' ? ev.text : ''
+    if (!text) {
+      finishCurrent(id)
+      return
+    }
+    const waitMs = Math.min(32000, Math.max(2000, (Number(ev.durationMs) || 2500) + 2000))
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      fallbackTimer = setTimeout(() => finishCurrent(id), Math.min(3000, waitMs))
+      return
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(text)
+      utter.lang = 'ru-RU'
+      utter.volume = volume
+      utter.rate = Math.min(2, Math.max(0.5, Number(ev.rate) || 1))
+      utter.onend = () => finishCurrent(id)
+      utter.onerror = () => finishCurrent(id)
+      window.speechSynthesis.cancel()
+      window.speechSynthesis.speak(utter)
+      // Fallback ensures headless environments without voices still advance the queue.
+      fallbackTimer = setTimeout(() => finishCurrent(id), waitMs)
+    } catch {
+      fallbackTimer = setTimeout(() => finishCurrent(id), 1500)
+    }
+  }
+
+  function handlePlay(ev) {
+    if (!ev || typeof ev.id !== 'string') return
+    stopPlayback()
+    activeId = ev.id
+    if (typeof ev.volume === 'number' && ev.volume >= 0 && ev.volume <= 1) {
+      volume = ev.volume
+    }
+    setPreview(ev.author ? `${ev.author}: ${ev.text}` : (ev.text || 'TTS: говорит'), true)
+    if (ev.mode === 'audio') {
+      playAudio(ev)
+    } else {
+      playBrowserSpeech(ev)
+    }
+  }
+
+  function applySettings(cfg) {
+    if (!cfg || typeof cfg !== 'object') return
+    if (typeof cfg.volume === 'number' && cfg.volume >= 0 && cfg.volume <= 1) {
+      volume = cfg.volume
+      audio.volume = volume
+    }
+    if (typeof cfg.paused === 'boolean') {
+      paused = cfg.paused
+      if (paused && !activeId) {
+        setPreview('TTS: на паузе', false)
+      }
+    }
+  }
+
+  fetch('/tts/status', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (data) applySettings(data)
+    })
+    .catch(() => {})
+
+  const stream = new EventSource('/events')
+  stream.addEventListener('tts.play', event => {
+    try {
+      handlePlay(JSON.parse(event.data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  })
+  stream.addEventListener('tts.skip', event => {
+    try {
+      const data = JSON.parse(event.data)
+      if (data.clear === 'true' || !data.id || data.id === activeId) {
+        stopPlayback()
+      }
+    } catch {
+      stopPlayback()
+    }
+  })
+  stream.addEventListener('tts.settings', event => {
+    try {
+      applySettings(JSON.parse(event.data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  })
+})()
+</script>
+</body>
+</html>
