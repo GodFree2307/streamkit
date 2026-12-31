@@ -430,3 +430,57 @@ func TestDefaultClientIDAllowsOneClickLoginAndCustomOverride(t *testing.T) {
 		t.Fatalf("reset login redirect = %q", rw.Header().Get("Location"))
 	}
 }
+
+func TestUpgradeAcceptsScopeBundleAndRejectsUnknownTokens(t *testing.T) {
+	a, q := begin(t)
+	a.client.Transport = transport(func(r *http.Request) *http.Response {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			return response(200, `{"access_token":"secret-bundle","refresh_token":"refresh-bundle","expires_in":3600}`)
+		case "/oauth2/validate":
+			return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat","moderator:read:followers","channel:read:subscriptions","bits:read","channel:read:redemptions"]}`)
+		}
+		t.Fatalf("unexpected endpoint: %s", r.URL.Path)
+		return nil
+	})
+	a.callback(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, Callback+"?code=init&state="+q.Get("state"), nil))
+
+	bundle := strings.Join([]string{ScopeReadFollowers, ScopeReadSubs, ScopeReadBits, ScopeReadRedemptions}, " ")
+	form := url.Values{"scope": {bundle}}
+	req := httptest.NewRequest(http.MethodPost, "/twitch/upgrade", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	a.upgrade(w, req)
+	u, err := url.Parse(w.Header().Get("Location"))
+	if err != nil {
+		t.Fatalf("parse redirect: %v", err)
+	}
+	if strings.HasSuffix(u.String(), "#invalid") {
+		t.Fatalf("expected valid scope bundle redirect, got %s", u)
+	}
+	gotScopes := strings.Fields(u.Query().Get("scope"))
+	for _, want := range []string{ScopeReadChat, ScopeReadFollowers, ScopeReadSubs, ScopeReadBits, ScopeReadRedemptions} {
+		if !slices.Contains(gotScopes, want) {
+			t.Fatalf("upgrade scope URL %q missing %s", u.Query().Get("scope"), want)
+		}
+	}
+
+	// Reject empty and unknown tokens inside a bundle.
+	for _, bad := range []string{"", "   ", ScopeReadFollowers + " channel:manage:broadcast", "unknown:scope"} {
+		badReq := httptest.NewRequest(http.MethodPost, "/twitch/upgrade", strings.NewReader(url.Values{"scope": {bad}}.Encode()))
+		badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		bw := httptest.NewRecorder()
+		a.upgrade(bw, badReq)
+		if !strings.HasSuffix(bw.Header().Get("Location"), "#invalid") {
+			t.Fatalf("upgrade(%q) redirect = %q, want #invalid", bad, bw.Header().Get("Location"))
+		}
+	}
+
+	// Completing the valid callback grants all requested scopes.
+	a.callback(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, Callback+"?code=bundle&state="+u.Query().Get("state"), nil))
+	for _, want := range []string{ScopeReadChat, ScopeReadFollowers, ScopeReadSubs, ScopeReadBits, ScopeReadRedemptions} {
+		if !a.HasScope(want) {
+			t.Fatalf("missing scope %s after bundle upgrade; got %v", want, a.Session().Scopes)
+		}
+	}
+}

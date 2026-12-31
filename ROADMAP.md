@@ -166,10 +166,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `donations` and `channel_events` tables with unique `(provider, external_id)` constraints; DPAPI-protected provider tokens; progressive Twitch scopes (`moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions`).
 - **Depends on:** 1.1, 1.2
 - **Deliverables:**
-  - [ ] Expand Twitch EventSub client with follows, subscriptions, resubs, gift subs, raids, bits/cheers, and Channel Point redemptions.
-  - [ ] Add pluggable provider connectors in `internal/donations`: **DonationAlerts**, **DonatePay.ru**, **DonatePay.eu**, **DonateX**, and **Fetta** (including gift items with photo/price metadata).
-  - [ ] Implement deduplication by `(provider, external_id)`, 5-second fallback polling on stream drop, startup missed-donation backfill, and one-shot historical import.
-  - [ ] Publish normalized `donation` and `channel.event` payloads to `events.Bus` after SQLite commit.
+  - [x] Expand Twitch EventSub client with follows, subscriptions, resubs, gift subs, raids, bits/cheers, and Channel Point redemptions.
+  - [x] Add pluggable provider connectors in `internal/donations`: **DonationAlerts**, **DonatePay.ru**, **DonatePay.eu**, **DonateX**, and **Fetta** (including gift items with photo/price metadata).
+  - [x] Implement deduplication by `(provider, external_id)`, 5-second fallback polling on stream drop, startup missed-donation backfill, and one-shot historical import.
+  - [x] Publish normalized `donation` and `channel.event` payloads to `events.Bus` after SQLite commit.
 - **Done when:** Duplicate deliveries from streaming + polling store exactly one row, mock connector tests cover all payload formats and reconnects, and test events propagate to `events.Bus`.
 
 ### 2.2 Alerts Overlay & Rule Engine
@@ -425,7 +425,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 1.6 | Chat Bot (Commands, Timers, Replies) | `bot`, `twitch`, `storage` | Dashboard Bot tab | `+user:write:chat` (opt. `user:bot`) | 1.2, 1.3 | Done |
 | 1.7 | Chat Text-to-Speech (TTS) | `tts`, `bot`, `storage` | `/overlay/tts` | opt. `channel:read:redemptions` | 1.2, 1.5, 1.6 | In Review (PR #11) |
 | 1.8 | Streamer Onboarding, UX Polish & Windows Packaging | `tray`, `twitch`, `main.go`, `web/*` | Sidebar UI, Setup Wizard, Windows Tray | — | 1.1–1.7 | Done |
-| 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Planned |
+| 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Done |
 | 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Planned |
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Planned |
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Planned |

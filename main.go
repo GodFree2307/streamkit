@@ -20,6 +20,7 @@ import (
 
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/donations"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
@@ -158,9 +159,11 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	})
 	botSvc := bot.Register(ctx, mux, db, bus, tw, bot.Options{})
 	tts.Register(ctx, mux, db, bus, tw, botSvc, emoteMgr, tts.Options{
-		DataDir:     dbDataDir(db),
-		OverlayHTML: ttsHTML,
+		DataDir:                   dbDataDir(db),
+		OverlayHTML:               ttsHTML,
+		DisableRedemptionEventSub: true,
 	})
+	donations.Register(ctx, mux, db, bus, tw, donations.Options{})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)
 	})

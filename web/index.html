@@ -394,6 +394,70 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 }
 .tts-range { flex: 1 1 200px; min-height: 36px; padding: 0; border: none; accent-color: #abf2d0; }
 .tts-range-value { min-width: 56px; font-variant-numeric: tabular-nums; color: #abf2d0; font-weight: 600; }
+.don-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.don-provider-card {
+  padding: 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.don-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.don-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: #24222c;
+  color: #c3becd;
+  border: 1px solid #44414e;
+}
+.don-badge.is-ok { background: #193227; color: #abf2d0; border-color: #2f6c54; }
+.don-badge.is-warn { background: #2f2414; color: #ffe2ad; border-color: #7d5b28; }
+.don-badge.is-err { background: #3c1f28; color: #ffd7df; border-color: #7b3546; }
+.don-badge.is-test { background: #262344; color: #c7c4ff; border-color: #544e99; }
+.don-badge.is-gift { background: #35213d; color: #f4bfff; border-color: #7e4b94; }
+.don-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.don-feed-item {
+  padding: 10px 12px;
+  border: 1px solid #30303a;
+  border-radius: 10px;
+  background: #101014;
+  overflow-wrap: anywhere;
+}
+.don-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 4px;
+}
+.don-amount { color: #abf2d0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.don-scopes-line { font-size: .875rem; color: #c3becd; margin: 4px 0 8px; }
+#panel-donations .field > input,
+#panel-donations .field > select { flex: 0 0 auto; }
 </style>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Навигация">
@@ -406,6 +470,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
       <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
       <button id="tab-tts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tts">Озвучка (TTS)</button>
+      <button id="tab-donations" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donations">Донаты и события</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -1056,6 +1121,114 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="tts-bans-list" class="theme-list" aria-label="Заглушённые пользователи TTS"></ul>
     </section>
   </div>
+  <div id="panel-donations" role="tabpanel" aria-labelledby="tab-donations" hidden>
+    <section aria-labelledby="don-twitch-title">
+      <h2 id="don-twitch-title">События Twitch (единый поток)</h2>
+      <p>Одно подключение EventSub принимает старт/завершение эфира, фоллоу, подписки, продления, подарочные подписки, рейды, Bits и награды за баллы канала. События сохраняются в базу без дублей и сразу передаются чат-боту и озвучке.</p>
+      <p id="don-twitch-summary" class="status" role="status">Загружаем статус событий Twitch…</p>
+      <p id="don-twitch-scopes" class="don-scopes-line"></p>
+      <p id="don-twitch-topics" class="meta advanced-only"></p>
+      <form id="don-twitch-upgrade-form" method="post" action="/twitch/upgrade" hidden>
+        <input id="don-twitch-upgrade-scope" type="hidden" name="scope" value="">
+        <button id="don-twitch-upgrade-btn" type="submit">Выдать недостающие права</button>
+      </form>
+    </section>
+    <section aria-labelledby="don-providers-title">
+      <h2 id="don-providers-title">Провайдеры донатов</h2>
+      <p>Подключите нужные сервисы: при обрыве реального потока включается резервный опрос каждые 5 секунд, а при старте программы подтягиваются пропущенные донаты. На Windows токены шифруются через DPAPI.</p>
+      <p id="don-storage-note" class="tts-warning" hidden>Вне Windows токены провайдеров хранятся только в оперативной памяти до перезапуска сервера и не записываются в SQLite в открытом виде.</p>
+      <div class="row options-row">
+        <label class="checkbox-row" for="don-base-currency">
+          Базовая валюта (для нормализации сумм):
+          <select id="don-base-currency" aria-label="Базовая валюта">
+            <option value="RUB">RUB</option>
+          </select>
+        </label>
+        <button id="don-base-currency-save" class="button-secondary" type="button">Сохранить валюту</button>
+      </div>
+      <p id="don-providers-status" class="status" role="status"></p>
+      <div id="don-providers-grid" class="don-provider-grid" aria-label="Карточки провайдеров донатов"></div>
+    </section>
+    <section aria-labelledby="don-sim-title">
+      <h2 id="don-sim-title">Проверка событий (симулятор)</h2>
+      <p>Тестовые события помечаются флагом «тест» (<code>is_test = 1</code>) — они проходят через шину событий, чат-бота и озвучку, но не искажают реальные сборы, топы и CSV-экспорт.</p>
+      <div class="chip-bar" aria-label="Быстрые тестовые события">
+        <button class="chip-btn" type="button" data-don-preset="donation">Донат 500 ₽</button>
+        <button class="chip-btn" type="button" data-don-preset="gift">Подарок</button>
+        <button class="chip-btn" type="button" data-don-preset="follow">Фоллоу</button>
+        <button class="chip-btn" type="button" data-don-preset="sub">Подписка</button>
+        <button class="chip-btn" type="button" data-don-preset="raid">Рейд</button>
+        <button class="chip-btn" type="button" data-don-preset="bits">Bits</button>
+        <button class="chip-btn" type="button" data-don-preset="redemption">Баллы канала</button>
+      </div>
+      <form id="don-sim-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="don-sim-type">
+            Тип события
+            <select id="don-sim-type">
+              <option value="donation">Донат</option>
+              <option value="follow">Фоллоу</option>
+              <option value="sub">Подписка</option>
+              <option value="resub">Продление</option>
+              <option value="gift_sub">Подарочная подписка</option>
+              <option value="raid">Рейд</option>
+              <option value="bits">Bits</option>
+              <option value="redemption">Баллы канала</option>
+              <option value="stream_online">Начало эфира</option>
+              <option value="stream_offline">Завершение эфира</option>
+            </select>
+          </label>
+          <label class="field" for="don-sim-user">
+            Имя пользователя
+            <input id="don-sim-user" type="text" maxlength="120" value="Тестовый зритель" placeholder="Алиса">
+          </label>
+          <label class="field" for="don-sim-amount">
+            Сумма / число
+            <input id="don-sim-amount" type="number" min="0" step="any" value="500">
+          </label>
+          <label class="field" for="don-sim-currency">
+            Валюта
+            <select id="don-sim-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+        </div>
+        <div id="don-sim-gift-wrap" class="row options-row">
+          <label class="checkbox-row">
+            <input id="don-sim-gift" type="checkbox">
+            Это подарок
+          </label>
+          <input id="don-sim-gift-name" type="text" maxlength="120" placeholder="Название подарка (например Золотой кот)">
+        </div>
+        <label class="field" for="don-sim-message">
+          Текст сообщения
+          <input id="don-sim-message" type="text" maxlength="500" placeholder="Спасибо за стрим!">
+        </label>
+        <div class="row">
+          <button id="don-sim-send" type="submit">Отправить тестовое событие</button>
+        </div>
+      </form>
+      <p id="don-sim-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="don-feed-title">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <h2 id="don-feed-title" style="margin: 0;">Последние поступления и события</h2>
+        <button id="don-feed-refresh" class="button-secondary" type="button">Обновить</button>
+      </div>
+      <p id="don-counts-meta" class="meta">Загружаем счётчики…</p>
+      <p id="don-feed-status" class="status" role="status"></p>
+      <h3 style="margin: 10px 0 8px; font-size: 1rem;">Донаты и подарки</h3>
+      <ul id="don-recent-donations" class="don-feed-list" aria-live="polite"></ul>
+      <h3 style="margin: 18px 0 8px; font-size: 1rem;">События канала</h3>
+      <ul id="don-recent-events" class="don-feed-list" aria-live="polite"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -1206,5 +1379,6 @@ for (const tab of tabs) {
 <script src="/history.js"></script>
 <script src="/bot.js"></script>
 <script src="/tts.js"></script>
+<script src="/donations.js"></script>
 <script src="/onboarding.js"></script>
 </html>
