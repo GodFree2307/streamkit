@@ -272,9 +272,9 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `special_overlay_settings`; no new Twitch scopes.
 - **Depends on:** 2.1, 3.1, 3.2
 - **Deliverables:**
-  - [ ] Build Stream-End Countdown overlay triggered by a single donation ≥ threshold OR cumulative stream donations ≥ threshold.
-  - [ ] Show countdown + final screen, then execute configurable OBS action (stop stream or switch to credits/ending scene); support cancel from dashboard, OBS dock, or configurable chat command.
-  - [ ] Build animated Raid celebration overlay triggered by `channel.raid` events with raider name, viewer count, custom media/sound, and test trigger.
+  - [x] Build Stream-End Countdown overlay triggered by a single donation ≥ threshold OR cumulative stream donations ≥ threshold.
+  - [x] Show countdown + final screen, then execute configurable OBS action (stop stream or switch to credits/ending scene); support cancel from dashboard, OBS dock, or configurable chat command.
+  - [x] Build animated Raid celebration overlay triggered by `channel.raid` events with raider name, viewer count, custom media/sound, and test trigger.
 - **Done when:** Threshold tests verify single vs cumulative triggers, cancel prevents OBS stop/scene-switch execution, and mock raids play cleanly in `/overlay/raid`.
 
 ### 3.4 End-of-Stream Credits & Social Image Export
@@ -432,7 +432,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Done |
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Done |
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Done |
-| 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Planned |
+| 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Done |
 | 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Planned |
 | 3.5 | Live Twitch Polls & Predictions | `polls`, `twitch` | `/overlay/polls` | `+channel:read:polls`, `channel:read:predictions` | 1.4, 2.1 | Planned |
 | 3.6 | Backups, Restore & Portability | `backup`, `storage` | Dashboard Backups tab | — | 0 | Planned |

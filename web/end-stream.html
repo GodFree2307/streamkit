@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Завершение стрима</title>
+<style>
+  :root {
+    color-scheme: dark;
+    background: transparent;
+    --accent: #ff5e7e;
+    --text: #f2eff8;
+    --bg: #14131a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+  }
+  #root {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+  }
+  .end-card {
+    width: min(760px, 100%);
+    padding: 36px 40px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    border: 2px solid var(--accent);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 36px color-mix(in srgb, var(--accent) 42%, transparent);
+    text-align: center;
+    animation: popIn .28s ease-out;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 26px color-mix(in srgb, var(--accent) 35%, transparent); }
+    50% { box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 48px color-mix(in srgb, var(--accent) 70%, transparent); }
+  }
+  .end-card.is-countdown {
+    animation: popIn .28s ease-out, pulseGlow 1.6s ease-in-out infinite;
+  }
+  .end-title {
+    margin: 0;
+    font-size: clamp(24px, 4vw, 44px);
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .end-clock {
+    margin: 18px 0 12px;
+    font-size: clamp(48px, 9vw, 96px);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--text);
+  }
+  .end-subtitle {
+    margin: 0;
+    font-size: clamp(15px, 2vw, 22px);
+    opacity: .9;
+  }
+  .bar-track {
+    margin-top: 22px;
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .14);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transition: width .25s linear;
+  }
+  .standby {
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: rgba(20, 19, 26, .72);
+    border: 1px dashed rgba(255, 255, 255, .25);
+    font-size: 14px;
+    color: rgba(242, 239, 248, .82);
+  }
+</style>
+<div id="root">
+  <div id="card" class="end-card" hidden>
+    <h1 id="title" class="end-title">СТРИМ ЗАВЕРШАЕТСЯ</h1>
+    <div id="clock" class="end-clock">01:00</div>
+    <p id="subtitle" class="end-subtitle"></p>
+    <div id="track" class="bar-track">
+      <div id="fill" class="bar-fill"></div>
+    </div>
+  </div>
+  <div id="standby" class="standby" hidden>Оверлей завершения стрима готов (ожидание порога)</div>
+</div>
+<script>
+(() => {
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1'
+  const card = document.querySelector('#card')
+  const titleEl = document.querySelector('#title')
+  const clockEl = document.querySelector('#clock')
+  const subtitleEl = document.querySelector('#subtitle')
+  const trackEl = document.querySelector('#track')
+  const fillEl = document.querySelector('#fill')
+  const standbyEl = document.querySelector('#standby')
+  const hexRE = /^#[0-9a-fA-F]{6}$/
+
+  let lastState = null
+  let totalSpanSec = 60
+  let lastStartedAt = ''
+  let audioCtx = null
+
+  function safeHex(val, fallback) {
+    const s = typeof val === 'string' ? val.trim().toLowerCase() : ''
+    return hexRE.test(s) ? s : fallback
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.ceil(Number(sec) || 0))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const r = s % 60
+    const pad = n => String(n).padStart(2, '0')
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`
+  }
+
+  function playSynth(kind) {
+    if (!kind || kind === 'none') return
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext
+      if (!Ctx) return
+      if (!audioCtx) audioCtx = new Ctx()
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+      const now = audioCtx.currentTime
+      const patterns = {
+        chime: [[523.25, 0, 0.25], [659.25, 0.12, 0.3], [783.99, 0.24, 0.45]],
+        bell: [[880, 0, 0.65], [1760, 0, 0.25]],
+        gong: [[110, 0, 1.1], [165, 0.02, 0.9]],
+        fanfare: [[523.25, 0, 0.18], [659.25, 0.15, 0.18], [783.99, 0.3, 0.22], [1046.5, 0.48, 0.5]],
+        alarm: [[740, 0, 0.14], [587.33, 0.18, 0.14], [740, 0.36, 0.14], [587.33, 0.54, 0.2]]
+      }
+      for (const [freq, off, dur] of (patterns[kind] || patterns.alarm)) {
+        const osc = audioCtx.createOscillator()
+        const gain = audioCtx.createGain()
+        osc.type = kind === 'gong' ? 'sine' : 'triangle'
+        osc.frequency.setValueAtTime(freq, now + off)
+        gain.gain.setValueAtTime(0.001, now + off)
+        gain.gain.exponentialRampToValueAtTime(0.18, now + off + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur)
+        osc.connect(gain)
+        gain.connect(audioCtx.destination)
+        osc.start(now + off)
+        osc.stop(now + off + dur + 0.05)
+      }
+    } catch {
+      // Ignore autoplay errors.
+    }
+  }
+
+  function render() {
+    if (!lastState) {
+      card.hidden = true
+      standbyEl.hidden = !isPreview
+      return
+    }
+    const st = lastState
+    card.style.setProperty('--accent', safeHex(st.accentColor, '#ff5e7e'))
+    card.style.setProperty('--text', safeHex(st.textColor, '#f2eff8'))
+    card.style.setProperty('--bg', safeHex(st.bgColor, '#14131a'))
+
+    if (st.state === 'countdown') {
+      standbyEl.hidden = true
+      card.hidden = false
+      card.classList.add('is-countdown')
+      trackEl.hidden = false
+      titleEl.textContent = st.title || 'СТРИМ ЗАВЕРШАЕТСЯ'
+      subtitleEl.textContent = st.subtitle || ''
+      let rem = Number(st.remainingSeconds) || 0
+      if (st.countdownEndsAt) {
+        const endMs = Date.parse(st.countdownEndsAt)
+        if (!Number.isNaN(endMs)) rem = Math.max(0, (endMs - Date.now()) / 1000)
+      }
+      clockEl.textContent = formatDuration(rem)
+      const pct = totalSpanSec > 0 ? Math.min(100, Math.max(0, (rem / totalSpanSec) * 100)) : 0
+      fillEl.style.width = `${pct}%`
+      return
+    }
+    if (st.state === 'final' || st.state === 'executed') {
+      standbyEl.hidden = true
+      card.hidden = false
+      card.classList.remove('is-countdown')
+      trackEl.hidden = true
+      titleEl.textContent = st.title || 'СТРИМ ЗАВЕРШЁН'
+      clockEl.textContent = st.finalText || 'СПАСИБО ЗА СТРИМ!'
+      subtitleEl.textContent = st.executedAction === 'stop_stream' ? 'Эфир останавливается…' : ''
+      return
+    }
+    card.hidden = true
+    card.classList.remove('is-countdown')
+    standbyEl.hidden = !isPreview
+  }
+
+  function applyState(st) {
+    if (!st || typeof st !== 'object') return
+    const isFreshStart = st.state === 'countdown' && st.startedAt && st.startedAt !== lastStartedAt
+    if (isFreshStart) {
+      lastStartedAt = st.startedAt
+      totalSpanSec = Math.max(1, Number(st.remainingSeconds) || 60)
+      if (st.soundUrl) {
+        const a = new Audio(st.soundUrl)
+        a.play().catch(() => {})
+      } else {
+        playSynth(st.sound)
+      }
+    }
+    lastState = st
+    render()
+  }
+
+  fetch('/overlays/end-stream', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => { if (data && data.state) applyState(data.state) })
+    .catch(() => { render() })
+
+  setInterval(() => {
+    if (lastState && lastState.state === 'countdown') render()
+  }, 200)
+
+  function handleSSE(topic, data) {
+    if (topic !== 'overlay.endstream') return
+    try {
+      applyState(JSON.parse(data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  }
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('overlay.endstream', ev => handleSSE('overlay.endstream', ev.data))
+  }
+})()
+</script>
+</html>

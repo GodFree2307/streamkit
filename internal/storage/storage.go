@@ -393,6 +393,14 @@ var baseMigrations = []Migration{
 		);
 		CREATE INDEX IF NOT EXISTS idx_counter_log_counter_created ON counter_log (counter_id, id DESC);`,
 	},
+	{
+		Version: 14,
+		SQL: `CREATE TABLE IF NOT EXISTS special_overlay_settings (
+			key         TEXT PRIMARY KEY,
+			config_json TEXT NOT NULL,
+			updated_at  TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

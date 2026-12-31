@@ -72,6 +72,7 @@ func assertSchemaTables(t *testing.T, db *sql.DB) {
 		"counters",
 		"counter_bindings",
 		"counter_log",
+		"special_overlay_settings",
 	} {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, tbl).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("%s table count = %d, err = %v; want 1", tbl, count, err)
@@ -98,32 +99,32 @@ func assertSchemaTables(t *testing.T, db *sql.DB) {
 func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 	ctx := context.Background()
 
-	// Fresh DB starts at schema version 13 with all 21 base tables and 10 indexes.
+	// Fresh DB starts at schema version 14 with all 22 base tables and 10 indexes.
 	db, err := Open(filepath.Join(t.TempDir(), "fresh.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if got := schemaVersion(t, db); got != 13 {
-		t.Fatalf("fresh version = %d, want 13", got)
+	if got := schemaVersion(t, db); got != 14 {
+		t.Fatalf("fresh version = %d, want 14", got)
 	}
 	assertSchemaTables(t, db)
 
-	// Sequential upgrade from v13 to v15.
-	v1ToV15 := append(append([]Migration{}, baseMigrations...),
-		Migration{Version: 14, SQL: `CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)`},
-		Migration{Version: 15, SQL: `INSERT INTO notes (body) VALUES ('hello')`},
+	// Sequential upgrade from v14 to v16.
+	v1ToV16 := append(append([]Migration{}, baseMigrations...),
+		Migration{Version: 15, SQL: `CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)`},
+		Migration{Version: 16, SQL: `INSERT INTO notes (body) VALUES ('hello')`},
 	)
-	if err := Migrate(ctx, db, v1ToV15); err != nil {
-		t.Fatalf("upgrade to v15 failed: %v", err)
+	if err := Migrate(ctx, db, v1ToV16); err != nil {
+		t.Fatalf("upgrade to v16 failed: %v", err)
 	}
-	if got := schemaVersion(t, db); got != 15 {
-		t.Fatalf("upgraded version = %d, want 15", got)
+	if got := schemaVersion(t, db); got != 16 {
+		t.Fatalf("upgraded version = %d, want 16", got)
 	}
 
-	// Re-running v1..v15 is idempotent and preserves rows without duplicating inserts.
-	if err := Migrate(ctx, db, v1ToV15); err != nil {
-		t.Fatalf("re-run v15 failed: %v", err)
+	// Re-running v1..v16 is idempotent and preserves rows without duplicating inserts.
+	if err := Migrate(ctx, db, v1ToV16); err != nil {
+		t.Fatalf("re-run v16 failed: %v", err)
 	}
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&count); err != nil || count != 1 {
@@ -131,22 +132,22 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 	}
 
 	// Failed migration rolls back schema version and DDL/DML changes.
-	v1ToV16Bad := append(append([]Migration{}, v1ToV15...), Migration{
-		Version: 16,
+	v1ToV17Bad := append(append([]Migration{}, v1ToV16...), Migration{
+		Version: 17,
 		SQL:     `INSERT INTO notes (body) VALUES ('partial'); INVALID SQL STATEMENT;`,
 	})
-	if err := Migrate(ctx, db, v1ToV16Bad); err == nil {
-		t.Fatal("expected error for invalid v16 SQL")
+	if err := Migrate(ctx, db, v1ToV17Bad); err == nil {
+		t.Fatal("expected error for invalid v17 SQL")
 	}
-	if got := schemaVersion(t, db); got != 15 {
-		t.Fatalf("version after failed v16 = %d, want 15", got)
+	if got := schemaVersion(t, db); got != 16 {
+		t.Fatalf("version after failed v17 = %d, want 16", got)
 	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("notes count after rollback = %d, err = %v; want 1", count, err)
 	}
 
 	// Downgrade is rejected.
-	if err := Migrate(ctx, db, v1ToV15[:14]); err == nil {
+	if err := Migrate(ctx, db, v1ToV16[:15]); err == nil {
 		t.Fatal("expected error when database version is newer than supported migrations")
 	}
 
@@ -161,8 +162,8 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 		}
 	}
 
-	// Legacy v0..v12 databases keep existing rows and bump user_version to 13 on Open.
-	for _, initialVersion := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
+	// Legacy v0..v13 databases keep existing rows and bump user_version to 14 on Open.
+	for _, initialVersion := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13} {
 		legacyPath := filepath.Join(t.TempDir(), "legacy.db")
 		legacyDB, err := sql.Open("sqlite", legacyPath)
 		if err != nil {
@@ -193,6 +194,7 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 				10: `PRAGMA user_version = 10`,
 				11: `PRAGMA user_version = 11`,
 				12: `PRAGMA user_version = 12`,
+				13: `PRAGMA user_version = 13`,
 			}[initialVersion]
 			if _, err := legacyDB.Exec(pragma); err != nil {
 				legacyDB.Close()
@@ -210,9 +212,9 @@ func TestMigrateAppliesIdempotentlyAndRollsBackOnError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("open v%d DB failed: %v", initialVersion, err)
 		}
-		if got := schemaVersion(t, reopened); got != 13 {
+		if got := schemaVersion(t, reopened); got != 14 {
 			reopened.Close()
-			t.Fatalf("v%d migrated version = %d, want 13", initialVersion, got)
+			t.Fatalf("v%d migrated version = %d, want 14", initialVersion, got)
 		}
 		if val, err := Get(ctx, reopened, "fontSize"); err != nil || val != "24" {
 			reopened.Close()
