@@ -505,6 +505,36 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   background: transparent;
   margin-top: 12px;
 }
+#panel-donatestats .field > input,
+#panel-donatestats .field > select,
+#panel-donatestats .field > textarea { flex: 0 0 auto; }
+.ds-preview-frame {
+  width: 100%;
+  height: 290px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: transparent;
+  margin-top: 12px;
+}
+.ds-trigger-card {
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ds-summary-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #30303a;
+  background: #14131a;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 </style>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Навигация">
@@ -520,6 +550,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-donations" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donations">Донаты и события</button>
       <button id="tab-alerts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-alerts">Оповещения</button>
       <button id="tab-goal" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-goal">Сбор средств</button>
+      <button id="tab-donatestats" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatestats">Топы и итоги</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -1750,6 +1781,321 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="goal-theme-list" class="alerts-rule-list" aria-label="Список своих тем сбора"></ul>
     </section>
   </div>
+  <div id="panel-donatestats" role="tabpanel" aria-labelledby="tab-donatestats" hidden>
+    <section aria-labelledby="ds-overlay-title">
+      <h2 id="ds-overlay-title">Топы и статистика донатов</h2>
+      <p>Создавайте отдельные виджеты для разных сцен OBS: топ донатеров, крупнейший донат, бегущая строка, пьедестал или карусель.</p>
+      <div class="chip-bar" aria-label="Быстрое создание виджетов">
+        <span class="meta" style="margin:0;">Создать в 1 клик:</span>
+        <button class="chip-btn" type="button" data-ds-create="ticker">+ Бегущая строка</button>
+        <button class="chip-btn" type="button" data-ds-create="podium">+ Пьедестал (топ 3)</button>
+        <button class="chip-btn" type="button" data-ds-create="carousel">+ Карусель</button>
+        <button class="chip-btn" type="button" data-ds-create="biggest">+ Крупнейший донат</button>
+      </div>
+      <div class="row section-spacer">
+        <select id="ds-widget-select" aria-label="Выбранный виджет статистики"></select>
+        <button id="ds-widget-delete" class="button-danger" type="button" disabled>Удалить виджет</button>
+      </div>
+      <div class="section-spacer">
+        <label class="field" for="ds-overlay-url">URL выбранного оверлея для OBS</label>
+        <div class="row">
+          <input id="ds-overlay-url" type="url" readonly>
+          <button id="ds-copy-url" type="button">Скопировать URL</button>
+        </div>
+        <p id="ds-copy-status" class="status" role="status"></p>
+      </div>
+      <iframe id="ds-preview-frame" class="ds-preview-frame" src="/overlay/donate/stats/default?preview=1" title="Предпросмотр статистики донатов"></iframe>
+    </section>
+    <section aria-labelledby="ds-editor-title">
+      <h2 id="ds-editor-title">Настройки виджета</h2>
+      <form id="ds-widget-form">
+        <div class="field-grid">
+          <label class="field" for="ds-name">
+            Название виджета
+            <input id="ds-name" type="text" maxlength="60" required>
+          </label>
+          <label class="field" for="ds-title">
+            Заголовок в оверлее (необязательно)
+            <input id="ds-title" type="text" maxlength="80" placeholder="По умолчанию из режима">
+          </label>
+          <label class="field" for="ds-mode">
+            Режим
+            <select id="ds-mode">
+              <option value="top_donors">Топ донатеров</option>
+              <option value="biggest">Крупнейший донат</option>
+              <option value="latest">Последний донат</option>
+              <option value="recent">Недавние донаты</option>
+              <option value="period_total">Сумма за период</option>
+              <option value="carousel">Карусель (несколько блоков)</option>
+            </select>
+          </label>
+          <label class="field" for="ds-window">
+            Период
+            <select id="ds-window">
+              <option value="stream">Текущий стрим</option>
+              <option value="today">Сегодня</option>
+              <option value="week">Эта неделя</option>
+              <option value="month">Этот месяц</option>
+              <option value="last_7d">Последние 7 дней</option>
+              <option value="last_30d">Последние 30 дней</option>
+              <option value="all">Всё время</option>
+            </select>
+          </label>
+          <label class="field" for="ds-preset">
+            Стиль оформления
+            <select id="ds-preset">
+              <option value="list">Список</option>
+              <option value="ticker">Бегущая строка</option>
+              <option value="podium">Пьедестал (топ 3)</option>
+              <option value="card">Карточка</option>
+              <option value="neon">Неон</option>
+              <option value="gold">Золотая рамка</option>
+            </select>
+          </label>
+          <label class="field" for="ds-limit">
+            Количество строк (1–25)
+            <input id="ds-limit" type="number" min="1" max="25" step="1" value="5" required>
+          </label>
+          <label class="field" for="ds-currency">
+            Валюта
+            <select id="ds-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+          <label class="field" for="ds-format">
+            Формат суммы
+            <select id="ds-format">
+              <option value="symbol">Символ (1 500 ₽)</option>
+              <option value="code">Код (1 500 RUB)</option>
+              <option value="short">Короткий (1.5k ₽)</option>
+            </select>
+          </label>
+          <label class="field" for="ds-reveal">
+            Появление строк
+            <select id="ds-reveal">
+              <option value="simultaneous">Одновременно</option>
+              <option value="sequential">По очереди</option>
+            </select>
+          </label>
+          <label class="field" for="ds-max-name">
+            Макс. длина ника (6–64)
+            <input id="ds-max-name" type="number" min="6" max="64" step="1" value="24" required>
+          </label>
+          <label class="field advanced-only" for="ds-slug">
+            ID виджета (slug)
+            <input id="ds-slug" type="text" readonly>
+          </label>
+          <label class="field advanced-only" for="ds-timezone">
+            Часовой пояс (IANA, например Europe/Moscow)
+            <input id="ds-timezone" type="text" maxlength="64" placeholder="Системный">
+          </label>
+          <label class="field advanced-only" for="ds-anon-label">
+            Подпись анонима
+            <input id="ds-anon-label" type="text" maxlength="32" value="Аноним">
+          </label>
+        </div>
+        <div id="ds-carousel-wrap" class="tts-engine-box section-spacer" hidden>
+          <p class="meta" style="margin:0 0 8px;">Блоки карусели:</p>
+          <div class="row options-row">
+            <label class="checkbox-row"><input type="checkbox" data-carousel-block="top_donors" checked>Топ донатеров</label>
+            <label class="checkbox-row"><input type="checkbox" data-carousel-block="biggest" checked>Крупнейший</label>
+            <label class="checkbox-row"><input type="checkbox" data-carousel-block="latest" checked>Последний</label>
+            <label class="checkbox-row"><input type="checkbox" data-carousel-block="recent">Недавние</label>
+            <label class="checkbox-row"><input type="checkbox" data-carousel-block="period_total" checked>Сумма</label>
+          </div>
+          <label class="field" for="ds-carousel-interval" style="max-width:220px;margin-top:8px;">
+            Интервал смены (сек)
+            <input id="ds-carousel-interval" type="number" min="3" max="120" step="1" value="8">
+          </label>
+        </div>
+        <div class="row options-row section-spacer">
+          <label class="checkbox-row"><input id="ds-include-gifts" type="checkbox" checked>Учитывать подарки</label>
+          <label class="checkbox-row"><input id="ds-show-anon" type="checkbox" checked>Показывать анонимов</label>
+          <label class="checkbox-row"><input id="ds-show-messages" type="checkbox" checked>Показывать сообщения</label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="ds-bg-color">Фон <input id="ds-bg-color" type="color" value="#14131a"></label>
+          <label class="checkbox-row"><input id="ds-bg-transparent" type="checkbox">Прозрачный фон</label>
+          <label class="checkbox-row" for="ds-card-color">Строки <input id="ds-card-color" type="color" value="#1c1b24"></label>
+          <label class="checkbox-row"><input id="ds-card-transparent" type="checkbox">Прозрачные строки</label>
+          <label class="checkbox-row" for="ds-text-color">Текст <input id="ds-text-color" type="color" value="#f2eff8"></label>
+          <label class="checkbox-row" for="ds-accent-color">Акцент <input id="ds-accent-color" type="color" value="#abf2d0"></label>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit">Сохранить виджет</button>
+        </div>
+      </form>
+      <p id="ds-widget-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="ds-ann-title">
+      <h2 id="ds-ann-title">Автооповещения и итоги стрима</h2>
+      <p>Настройте автоматические вспышки в оверлее, звук и сообщения в чат для рубежей, целей, рекордов и нового лидера топа.</p>
+      <form id="ds-ann-form">
+        <div class="field-grid">
+          <label class="field" for="ds-ann-currency">
+            Валюта подсчёта
+            <select id="ds-ann-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+          <label class="field" for="ds-ann-format">
+            Формат суммы
+            <select id="ds-ann-format">
+              <option value="symbol">Символ (1 500 ₽)</option>
+              <option value="code">Код (1 500 RUB)</option>
+              <option value="short">Короткий (1.5k ₽)</option>
+            </select>
+          </label>
+          <label class="field" for="ds-ann-duration">
+            Длительность вспышки (мс)
+            <input id="ds-ann-duration" type="number" min="2000" max="30000" step="500" value="6000">
+          </label>
+          <label class="field advanced-only" for="ds-ann-timezone">
+            Часовой пояс (IANA)
+            <input id="ds-ann-timezone" type="text" maxlength="64" placeholder="Системный">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="ds-ann-include-gifts" type="checkbox" checked>Учитывать подарки в триггерах и итогах</label>
+        </div>
+        <div class="chip-bar section-spacer" aria-label="Переменные шаблонов">
+          <span class="meta" style="margin:0;">Вставить:</span>
+          <button class="chip-btn" type="button" data-ds-var="{user}">{user}</button>
+          <button class="chip-btn" type="button" data-ds-var="{amount}">{amount}</button>
+          <button class="chip-btn" type="button" data-ds-var="{total}">{total}</button>
+          <button class="chip-btn" type="button" data-ds-var="{previous}">{previous}</button>
+          <button class="chip-btn" type="button" data-ds-var="{target}">{target}</button>
+          <button class="chip-btn" type="button" data-ds-var="{step}">{step}</button>
+        </div>
+        <div class="alerts-rule-list">
+          <div class="ds-trigger-card">
+            <div class="row" style="justify-content:space-between;">
+              <label class="checkbox-row"><input id="ds-rule-step-enabled" type="checkbox"><strong>Шаг суммы (рубеж)</strong></label>
+              <button class="chip-btn" type="button" data-ds-test="step">Тест рубежа</button>
+            </div>
+            <div class="field-grid">
+              <label class="field" for="ds-rule-step-amount">Шаг<input id="ds-rule-step-amount" type="number" min="0" step="any" value="1000"></label>
+              <label class="field" for="ds-rule-step-scope">Окно<select id="ds-rule-step-scope"><option value="stream">Текущий стрим</option><option value="all">Всё время</option></select></label>
+              <label class="field" for="ds-rule-step-sound">Звук<select id="ds-rule-step-sound"><option value="chime">Сигнал</option><option value="none">Без звука</option></select></label>
+            </div>
+            <div class="row options-row">
+              <label class="checkbox-row"><input id="ds-rule-step-flash" type="checkbox" checked>Вспышка в оверлее</label>
+              <label class="checkbox-row"><input id="ds-rule-step-chat" type="checkbox">Сообщение в чат</label>
+            </div>
+            <label class="field" for="ds-rule-step-tpl">Шаблон<input id="ds-rule-step-tpl" type="text" maxlength="400"></label>
+          </div>
+          <div class="ds-trigger-card">
+            <div class="row" style="justify-content:space-between;">
+              <label class="checkbox-row"><input id="ds-rule-target-enabled" type="checkbox"><strong>Достижение цели</strong></label>
+              <button class="chip-btn" type="button" data-ds-test="target">Тест цели</button>
+            </div>
+            <div class="field-grid">
+              <label class="field" for="ds-rule-target-amount">Цель<input id="ds-rule-target-amount" type="number" min="0" step="any" value="5000"></label>
+              <label class="field" for="ds-rule-target-scope">Окно<select id="ds-rule-target-scope"><option value="stream">Текущий стрим</option><option value="all">Всё время</option></select></label>
+              <label class="field" for="ds-rule-target-sound">Звук<select id="ds-rule-target-sound"><option value="chime">Сигнал</option><option value="none">Без звука</option></select></label>
+            </div>
+            <div class="row options-row">
+              <label class="checkbox-row"><input id="ds-rule-target-flash" type="checkbox" checked>Вспышка в оверлее</label>
+              <label class="checkbox-row"><input id="ds-rule-target-chat" type="checkbox">Сообщение в чат</label>
+            </div>
+            <label class="field" for="ds-rule-target-tpl">Шаблон<input id="ds-rule-target-tpl" type="text" maxlength="400"></label>
+          </div>
+          <div class="ds-trigger-card">
+            <div class="row" style="justify-content:space-between;">
+              <label class="checkbox-row"><input id="ds-rule-record-enabled" type="checkbox" checked><strong>Новый рекорд доната</strong></label>
+              <button class="chip-btn" type="button" data-ds-test="record">Тест рекорда</button>
+            </div>
+            <div class="field-grid">
+              <label class="field" for="ds-rule-record-scope">Окно<select id="ds-rule-record-scope"><option value="stream">Текущий стрим</option><option value="all">Всё время</option></select></label>
+              <label class="field" for="ds-rule-record-sound">Звук<select id="ds-rule-record-sound"><option value="chime">Сигнал</option><option value="none">Без звука</option></select></label>
+            </div>
+            <div class="row options-row">
+              <label class="checkbox-row"><input id="ds-rule-record-flash" type="checkbox" checked>Вспышка в оверлее</label>
+              <label class="checkbox-row"><input id="ds-rule-record-chat" type="checkbox">Сообщение в чат</label>
+            </div>
+            <label class="field" for="ds-rule-record-tpl">Шаблон<input id="ds-rule-record-tpl" type="text" maxlength="400"></label>
+          </div>
+          <div class="ds-trigger-card">
+            <div class="row" style="justify-content:space-between;">
+              <label class="checkbox-row"><input id="ds-rule-newLeader-enabled" type="checkbox" checked><strong>Новый лидер топа</strong></label>
+              <button class="chip-btn" type="button" data-ds-test="new_leader">Тест лидера</button>
+            </div>
+            <div class="field-grid">
+              <label class="field" for="ds-rule-newLeader-scope">Окно<select id="ds-rule-newLeader-scope"><option value="stream">Текущий стрим</option><option value="all">Всё время</option></select></label>
+              <label class="field" for="ds-rule-newLeader-sound">Звук<select id="ds-rule-newLeader-sound"><option value="chime">Сигнал</option><option value="none">Без звука</option></select></label>
+            </div>
+            <div class="row options-row">
+              <label class="checkbox-row"><input id="ds-rule-newLeader-flash" type="checkbox" checked>Вспышка в оверлее</label>
+              <label class="checkbox-row"><input id="ds-rule-newLeader-chat" type="checkbox">Сообщение в чат</label>
+            </div>
+            <label class="field" for="ds-rule-newLeader-tpl">Шаблон<input id="ds-rule-newLeader-tpl" type="text" maxlength="400"></label>
+          </div>
+        </div>
+        <div class="ds-trigger-card section-spacer">
+          <strong>Итоги стрима</strong>
+          <div class="field-grid">
+            <label class="field" for="ds-sum-window">
+              Период итогов
+              <select id="ds-sum-window">
+                <option value="stream">Текущий стрим</option>
+                <option value="today">Сегодня</option>
+                <option value="week">Эта неделя</option>
+                <option value="month">Этот месяц</option>
+                <option value="last_7d">7 дней</option>
+                <option value="last_30d">30 дней</option>
+                <option value="all">Всё время</option>
+              </select>
+            </label>
+          </div>
+          <label class="field" for="ds-sum-template">
+            Шаблон итогов
+            <textarea id="ds-sum-template" rows="2" maxlength="400"></textarea>
+          </label>
+          <div class="chip-bar" aria-label="Переменные итогов">
+            <span class="meta" style="margin:0;">Переменные итогов:</span>
+            <button class="chip-btn" type="button" data-ds-var="{donors}" data-ds-target="ds-sum-template">{donors}</button>
+            <button class="chip-btn" type="button" data-ds-var="{total}" data-ds-target="ds-sum-template">{total}</button>
+            <button class="chip-btn" type="button" data-ds-var="{count}" data-ds-target="ds-sum-template">{count}</button>
+            <button class="chip-btn" type="button" data-ds-var="{top}" data-ds-target="ds-sum-template">{top}</button>
+            <button class="chip-btn" type="button" data-ds-var="{biggest}" data-ds-target="ds-sum-template">{biggest}</button>
+            <button class="chip-btn" type="button" data-ds-var="{date}" data-ds-target="ds-sum-template">{date}</button>
+          </div>
+          <div class="row options-row">
+            <label class="checkbox-row"><input id="ds-sum-auto-offline" type="checkbox">Автоотправка при завершении стрима</label>
+            <label class="checkbox-row"><input id="ds-sum-overlay-flash" type="checkbox" checked>Показать в оверлее</label>
+            <label class="checkbox-row"><input id="ds-sum-send-empty" type="checkbox">Отправлять, даже если 0 донатов</label>
+          </div>
+          <p id="ds-sum-meta" class="meta" style="margin:0;"></p>
+          <div id="ds-sum-preview" class="ds-summary-box"></div>
+          <div class="row">
+            <button id="ds-sum-copy" class="button-secondary" type="button">Скопировать итоги</button>
+            <button id="ds-sum-send" class="button-secondary" type="button">Отправить итоги сейчас</button>
+          </div>
+          <p id="ds-sum-status" class="status" role="status"></p>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit">Сохранить автооповещения</button>
+        </div>
+      </form>
+      <p id="ds-ann-status" class="status" role="status"></p>
+      <details class="section-spacer">
+        <summary>Последние срабатывания</summary>
+        <ul id="ds-ann-log" class="alerts-rule-list" aria-label="Журнал срабатываний"></ul>
+      </details>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -1884,7 +2230,8 @@ const osdSSETopics = [
   'chat.delete', 'chat.clear', 'chat.status', 'settings', 'chat.screen',
   'emotes.updated', 'bot.status', 'tts.play', 'tts.skip', 'tts.settings',
   'tts.state', 'donation', 'channel.event', 'donations.status',
-  'alert.play', 'alert.skip', 'alert.status', 'goal.updated'
+  'alert.play', 'alert.skip', 'alert.status', 'goal.updated',
+  'donatestats.updated', 'donatestats.flash'
 ]
 function dispatchOSDTopic(topic, data) {
   if (topic === 'chat.status') {
@@ -1934,5 +2281,6 @@ for (const tab of tabs) {
 <script src="/donations.js"></script>
 <script src="/alerts.js"></script>
 <script src="/goal.js"></script>
+<script src="/donate-stats.js"></script>
 <script src="/onboarding.js"></script>
 </html>
