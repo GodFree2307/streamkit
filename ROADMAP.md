@@ -242,11 +242,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `obs_profiles` table with DPAPI-protected passwords; no new Twitch scopes.
 - **Depends on:** Phase 0
 - **Deliverables:**
-  - [ ] Implement OBS WebSocket v5 client (challenge-response auth, auto-reconnect, version negotiation).
-  - [ ] Support multiple saved OBS/PC profiles, auto-connecting to the first reachable instance and updating widget URLs dynamically when switching hosts.
-  - [ ] Implement one-click "Add to OBS" Browser Source creation (correct dimensions per overlay) and scene/source visibility & reload helpers.
-  - [ ] Add custom Browser Dock registration helper for compact control panels (counters, queues, stream-end cancel) inside OBS.
-  - [ ] Expose internal Go API (`SwitchScene`, `StopStream`, `RefreshBrowserSource`) for downstream modules.
+  - [x] Implement OBS WebSocket v5 client (challenge-response auth, auto-reconnect, version negotiation).
+  - [x] Support multiple saved OBS/PC profiles, auto-connecting to the first reachable instance and updating widget URLs dynamically when switching hosts.
+  - [x] Implement one-click "Add to OBS" Browser Source creation (correct dimensions per overlay) and scene/source visibility & reload helpers.
+  - [x] Add custom Browser Dock registration helper for compact control panels (counters, queues, stream-end cancel) inside OBS.
+  - [x] Expose internal Go API (`SwitchScene`, `StopStream`, `RefreshBrowserSource`) for downstream modules.
 - **Done when:** Mock WebSocket v5 handshake and request tests pass, and "Add to OBS" creates/updates Browser Sources cleanly against a live OBS instance.
 
 ### 3.2 Counters, Timers & Subathon
@@ -430,7 +430,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Done |
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Done |
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Done |
-| 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Planned |
+| 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Done |
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Planned |
 | 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Planned |
 | 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Planned |

@@ -309,6 +309,24 @@ var baseMigrations = []Migration{
 		);
 		CREATE INDEX IF NOT EXISTS idx_manual_streams_started_at ON manual_streams (started_at DESC);`,
 	},
+	{
+		Version: 12,
+		SQL: `CREATE TABLE IF NOT EXISTS obs_profiles (
+			id              TEXT PRIMARY KEY,
+			name            TEXT NOT NULL,
+			host            TEXT NOT NULL DEFAULT '127.0.0.1',
+			port            INTEGER NOT NULL DEFAULT 4455,
+			use_tls         INTEGER NOT NULL DEFAULT 0,
+			password_sealed TEXT NOT NULL DEFAULT '',
+			widget_base_url TEXT NOT NULL DEFAULT '',
+			obs_config_dir  TEXT NOT NULL DEFAULT '',
+			priority        INTEGER NOT NULL DEFAULT 0,
+			enabled         INTEGER NOT NULL DEFAULT 1,
+			auto_connect    INTEGER NOT NULL DEFAULT 1,
+			created_at      TEXT NOT NULL,
+			updated_at      TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {
