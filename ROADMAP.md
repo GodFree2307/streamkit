@@ -195,10 +195,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `goal_settings` table; custom themes under `themes/goal/`; no new Twitch scopes.
 - **Depends on:** 1.4, 2.1
 - **Deliverables:**
-  - [ ] Support goal title, target amount, starting offset, currency formatting, and "include gift items" toggle.
-  - [ ] Support internal SQLite ledger source (live-updated on `donation` events) and optional external DonationAlerts / DonateX widget sync.
-  - [ ] Ship built-in bar styles plus custom folder/ZIP theme loader reusing `internal/themes`.
-  - [ ] Add quick test buttons (`+500`, `+2000`, reset test delta) in the dashboard without mutating real donation history.
+  - [x] Support goal title, target amount, starting offset, currency formatting, and "include gift items" toggle.
+  - [x] Support internal SQLite ledger source (live-updated on `donation` events) and optional external DonationAlerts / DonateX widget sync.
+  - [x] Ship built-in bar styles plus custom folder/ZIP theme loader reusing `internal/themes`.
+  - [x] Add quick test buttons (`+500`, `+2000`, reset test delta) in the dashboard without mutating real donation history.
 - **Done when:** Progress updates in real time on donations, external sync handles network failures gracefully, and test increments do not pollute SQLite `donations`.
 
 ### 2.4 Donation Leaderboards, Records & Stream Summaries
@@ -427,7 +427,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 1.8 | Streamer Onboarding, UX Polish & Windows Packaging | `tray`, `twitch`, `main.go`, `web/*` | Sidebar UI, Setup Wizard, Windows Tray | — | 1.1–1.7 | Done |
 | 2.1 | Unified Event & Donation Ingestion | `donations`, `twitch`, `storage`, `events` | Dashboard Providers tab | `+moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions` | 1.1, 1.2 | Done |
 | 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Done |
-| 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Planned |
+| 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Done |
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Planned |
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Planned |
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Planned |

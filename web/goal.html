@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Сбор средств</title>
+<style>
+:root {
+  color-scheme: dark;
+  background: transparent;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+.goal-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.goal-card {
+  width: 100%;
+  max-width: 780px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #14131a;
+  color: #f2eff8;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.goal-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-percent {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-track {
+  position: relative;
+  width: 100%;
+  height: 26px;
+  border-radius: 999px;
+  background: #24222c;
+  overflow: hidden;
+}
+.goal-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: #abf2d0;
+  transition: width 480ms cubic-bezier(.22, 1, .36, 1);
+}
+.goal-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.goal-remaining {
+  opacity: 0.82;
+  font-size: 0.875rem;
+}
+.goal-card[data-theme="minimal"] {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 6px 8px;
+}
+.goal-card[data-theme="minimal"] .goal-title,
+.goal-card[data-theme="minimal"] .goal-meta,
+.goal-card[data-theme="minimal"] .goal-percent {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.goal-card[data-theme="minimal"] .goal-track {
+  height: 14px;
+}
+.goal-card[data-theme="neon"] {
+  border-width: 2px;
+  box-shadow: 0 0 24px rgba(171, 242, 208, 0.28);
+}
+.goal-card[data-theme="neon"] .goal-fill {
+  box-shadow: 0 0 18px currentColor;
+}
+.goal-card[data-theme="glass"] {
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.goal-card[data-theme="glass"] .goal-fill {
+  background-image: linear-gradient(90deg, rgba(255,255,255,0.28), rgba(255,255,255,0));
+}
+.custom-goal-frame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+</style>
+<body>
+<div id="goal-root" class="goal-root">
+  <div id="goal-card" class="goal-card" data-theme="classic">
+    <div class="goal-head">
+      <h1 id="goal-title" class="goal-title">Сбор на новый микрофон</h1>
+      <span id="goal-percent" class="goal-percent">0%</span>
+    </div>
+    <div id="goal-track" class="goal-track">
+      <div id="goal-fill" class="goal-fill"></div>
+    </div>
+    <div class="goal-meta">
+      <span id="goal-amounts">0 ₽ / 10 000 ₽</span>
+      <span id="goal-remaining" class="goal-remaining" hidden></span>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const builtinThemes = new Set(['classic', 'minimal', 'neon', 'glass'])
+  const hexColorRE = /^#[0-9a-fA-F]{6}$/
+  const root = document.querySelector('#goal-root')
+  const card = document.querySelector('#goal-card')
+  const titleEl = document.querySelector('#goal-title')
+  const percentEl = document.querySelector('#goal-percent')
+  const trackEl = document.querySelector('#goal-track')
+  const fillEl = document.querySelector('#goal-fill')
+  const amountsEl = document.querySelector('#goal-amounts')
+  const remainingEl = document.querySelector('#goal-remaining')
+
+  let customFrame = null
+  let customThemeKey = ''
+  let lastState = null
+
+  function safeHex(raw, fallback, allowTransparent) {
+    if (allowTransparent && typeof raw === 'string' && raw.toLowerCase() === 'transparent') {
+      return 'transparent'
+    }
+    return typeof raw === 'string' && hexColorRE.test(raw) ? raw : fallback
+  }
+
+  function teardownCustom() {
+    if (customFrame) {
+      customFrame.remove()
+      customFrame = null
+    }
+    customThemeKey = ''
+    root.hidden = false
+  }
+
+  function postStateToCustom(state) {
+    if (!customFrame || !customFrame.contentWindow) return
+    customFrame.contentWindow.postMessage({ type: 'osd.goal.state', payload: state }, '*')
+  }
+
+  async function mountCustom(themeId) {
+    if (customThemeKey === themeId && customFrame) {
+      if (lastState) postStateToCustom(lastState)
+      return
+    }
+    teardownCustom()
+    customThemeKey = themeId
+    try {
+      const resp = await fetch('/goal/themes', { cache: 'no-store' })
+      if (!resp.ok) throw new Error(resp.status)
+      const data = await resp.json()
+      const list = Array.isArray(data.themes) ? data.themes : []
+      const match = list.find(t => t && t.id === themeId && !t.builtIn)
+      if (!match) {
+        customThemeKey = ''
+        card.dataset.theme = 'classic'
+        return
+      }
+      const entry = typeof match.entry === 'string' && match.entry ? match.entry : 'index.html'
+      const safeEntry = entry.split('/').map(encodeURIComponent).join('/')
+      const frame = document.createElement('iframe')
+      frame.className = 'custom-goal-frame'
+      frame.setAttribute('sandbox', 'allow-scripts')
+      frame.title = 'Пользовательская тема сбора'
+      frame.src = `/themes/goal/${encodeURIComponent(match.id)}/${safeEntry}`
+      frame.addEventListener('load', () => {
+        if (lastState) postStateToCustom(lastState)
+      })
+      customFrame = frame
+      root.hidden = true
+      document.body.appendChild(frame)
+    } catch {
+      teardownCustom()
+      card.dataset.theme = 'classic'
+    }
+  }
+
+  function applyState(state) {
+    if (!state || typeof state !== 'object' || !state.settings) return
+    lastState = state
+    const cfg = state.settings
+    const theme = typeof cfg.theme === 'string' && cfg.theme ? cfg.theme : 'classic'
+    if (!builtinThemes.has(theme)) {
+      mountCustom(theme)
+      postStateToCustom(state)
+      return
+    }
+    teardownCustom()
+    card.dataset.theme = theme
+
+    const barColor = safeHex(cfg.barColor, '#abf2d0', false)
+    const trackColor = safeHex(cfg.trackColor, '#24222c', false)
+    const textColor = safeHex(cfg.textColor, '#f2eff8', false)
+    const bgColor = safeHex(cfg.bgColor, '#14131a', true)
+
+    card.style.color = textColor
+    if (theme === 'minimal' || bgColor === 'transparent') {
+      card.style.background = 'transparent'
+      card.style.boxShadow = 'none'
+    } else {
+      card.style.background = bgColor
+      card.style.boxShadow = ''
+    }
+    if (theme === 'neon') {
+      card.style.borderColor = barColor
+    } else {
+      card.style.borderColor = ''
+    }
+    trackEl.style.background = trackColor
+    fillEl.style.backgroundColor = barColor
+    fillEl.style.color = barColor
+
+    const progress = Math.min(100, Math.max(0, Number(state.progressPercent) || 0))
+    fillEl.style.width = `${progress}%`
+
+    titleEl.textContent = cfg.title || ''
+    percentEl.hidden = cfg.showPercent === false
+    percentEl.textContent = `${Math.round(Number(state.percent) || 0)}%`
+    amountsEl.textContent = `${state.formattedCurrent || '0'} / ${state.formattedTarget || '0'}`
+    if (cfg.showRemaining) {
+      remainingEl.hidden = false
+      remainingEl.textContent = `Осталось: ${state.formattedRemaining || '0'}`
+    } else {
+      remainingEl.hidden = true
+    }
+  }
+
+  fetch('/goal/state', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (data) applyState(data)
+    })
+    .catch(() => {})
+
+  function handleSSE(topic, data) {
+    if (topic !== 'goal.updated') return
+    try {
+      applyState(JSON.parse(data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  }
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('goal.updated', ev => handleSSE('goal.updated', ev.data))
+  }
+})()
+</script>
+</html>

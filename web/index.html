@@ -495,6 +495,16 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   border: 1px solid rgba(255,255,255,.25);
   vertical-align: middle;
 }
+#panel-goal .field > input,
+#panel-goal .field > select { flex: 0 0 auto; }
+.goal-preview-frame {
+  width: 100%;
+  height: 150px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: transparent;
+  margin-top: 12px;
+}
 </style>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Навигация">
@@ -509,6 +519,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-tts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tts">Озвучка (TTS)</button>
       <button id="tab-donations" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donations">Донаты и события</button>
       <button id="tab-alerts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-alerts">Оповещения</button>
+      <button id="tab-goal" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-goal">Сбор средств</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -1577,6 +1588,168 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       </details>
     </section>
   </div>
+  <div id="panel-goal" role="tabpanel" aria-labelledby="tab-goal" hidden>
+    <section aria-labelledby="goal-overlay-title">
+      <h2 id="goal-overlay-title">Оверлей сбора средств</h2>
+      <p>Добавьте <code>/overlay/goal</code> как источник «Браузер» в OBS (рекомендуемый размер <code>800×180</code>, прозрачный фон).</p>
+      <div class="row">
+        <input id="goal-overlay-url" type="url" readonly aria-label="URL оверлея сбора">
+        <button id="goal-copy" type="button">Скопировать URL</button>
+      </div>
+      <p id="goal-copy-status" class="status" role="status"></p>
+      <iframe class="goal-preview-frame" src="/overlay/goal?preview=1" title="Предпросмотр сбора средств"></iframe>
+      <div class="row section-spacer" style="justify-content: space-between;">
+        <p id="goal-summary-text" class="status" style="margin:0;" role="status">Загружаем прогресс сбора…</p>
+        <span id="goal-sync-badge" class="don-badge" hidden>Локальная база</span>
+      </div>
+      <div class="chip-bar section-spacer" aria-label="Быстрый тест прогресса">
+        <span class="meta" style="margin:0;">Быстрый тест (не влияет на базу донатов):</span>
+        <button id="goal-test-500" class="chip-btn" type="button">+500</button>
+        <button id="goal-test-2000" class="chip-btn" type="button">+2000</button>
+        <button id="goal-test-reset" class="chip-btn" type="button">Сбросить тест</button>
+      </div>
+      <p id="goal-test-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="goal-settings-title">
+      <h2 id="goal-settings-title">Параметры сбора</h2>
+      <form id="goal-form">
+        <div class="field-grid">
+          <label class="field" for="goal-title">
+            Заголовок сбора
+            <input id="goal-title" type="text" maxlength="100" required value="Сбор на новый микрофон">
+          </label>
+          <label class="field" for="goal-target">
+            Цель
+            <input id="goal-target" type="number" min="1" step="any" required value="10000">
+          </label>
+          <label class="field" for="goal-offset">
+            Стартовая сумма (уже собрано)
+            <input id="goal-offset" type="number" min="0" step="any" value="0">
+          </label>
+          <label class="field" for="goal-currency">
+            Валюта
+            <select id="goal-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+          <label class="field" for="goal-format">
+            Формат суммы
+            <select id="goal-format">
+              <option value="symbol">Символ (5 000 ₽)</option>
+              <option value="code">Код (5 000 RUB)</option>
+              <option value="short">Короткий (5k ₽)</option>
+            </select>
+          </label>
+          <label class="field" for="goal-theme">
+            Тема оформления
+            <select id="goal-theme">
+              <option value="classic">Классическая</option>
+              <option value="minimal">Минимализм</option>
+              <option value="neon">Неон</option>
+              <option value="glass">Стекло</option>
+            </select>
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="goal-include-gifts" type="checkbox" checked>
+            Учитывать подарки
+          </label>
+          <label class="checkbox-row">
+            <input id="goal-show-percent" type="checkbox" checked>
+            Показывать проценты
+          </label>
+          <label class="checkbox-row">
+            <input id="goal-show-remaining" type="checkbox">
+            Показывать остаток
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="goal-source">
+            Источник данных
+            <select id="goal-source">
+              <option value="ledger">Локальная база донатов (в реальном времени)</option>
+              <option value="external">Внешний виджет (DonationAlerts / DonateX)</option>
+            </select>
+          </label>
+        </div>
+        <div id="goal-external-wrap" class="tts-engine-box" hidden>
+          <div class="field-grid">
+            <label class="field" for="goal-ext-provider">
+              Провайдер виджета
+              <select id="goal-ext-provider">
+                <option value="donationalerts">DonationAlerts</option>
+                <option value="donatex">DonateX</option>
+              </select>
+            </label>
+            <label class="field" for="goal-ext-url">
+              HTTPS-ссылка виджета сбора
+              <input id="goal-ext-url" type="url" maxlength="512" placeholder="https://www.donationalerts.com/widget/goal/...">
+            </label>
+          </div>
+          <p class="meta" style="margin:0;">При сбое сети последнее успешное значение сохраняется.</p>
+        </div>
+        <div class="tts-engine-box advanced-only">
+          <div class="row">
+            <label class="field" for="goal-since" style="flex: 1 1 260px; margin: 0;">
+              Считать донаты начиная с (ISO RFC3339, необязательно)
+              <input id="goal-since" type="text" maxlength="40" placeholder="2026-12-31T00:00:00Z">
+            </label>
+            <button id="goal-since-now" class="button-secondary" type="button">Считать с сейчас</button>
+          </div>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="goal-bar-color">
+            Полоса
+            <input id="goal-bar-color" type="color" value="#abf2d0">
+          </label>
+          <label class="checkbox-row" for="goal-track-color">
+            Шкала
+            <input id="goal-track-color" type="color" value="#24222c">
+          </label>
+          <label class="checkbox-row" for="goal-text-color">
+            Текст
+            <input id="goal-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="checkbox-row" for="goal-bg-color">
+            Фон
+            <input id="goal-bg-color" type="color" value="#14131a">
+          </label>
+          <label class="checkbox-row">
+            <input id="goal-bg-transparent" type="checkbox">
+            Прозрачный фон карточки
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit">Сохранить настройки сбора</button>
+        </div>
+      </form>
+      <p id="goal-save-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="goal-themes-title">
+      <h2 id="goal-themes-title">Пользовательские темы сбора</h2>
+      <p>Загрузите ZIP-архив темы (с <code>index.html</code>) или импортируйте локальную папку. Файлы изолируются в <code>themes/goal/</code> и обслуживаются через песочницу iframe.</p>
+      <form id="goal-theme-zip-form" class="row">
+        <input id="goal-theme-zip-file" type="file" accept=".zip" aria-label="ZIP-архив темы сбора">
+        <input id="goal-theme-zip-name" type="text" maxlength="60" placeholder="Название темы (необязательно)">
+        <input id="goal-theme-zip-slug" class="advanced-only" type="text" maxlength="40" placeholder="slug (необязательно)">
+        <button type="submit" class="button-secondary">Загрузить ZIP</button>
+      </form>
+      <form id="goal-theme-folder-form" class="row section-spacer advanced-only">
+        <input id="goal-theme-folder-path" type="text" placeholder="C:\Themes\my-goal-theme">
+        <input id="goal-theme-folder-slug" type="text" maxlength="40" placeholder="slug (необязательно)">
+        <button type="submit" class="button-secondary">Импортировать папку</button>
+      </form>
+      <p id="goal-theme-status" class="status" role="status"></p>
+      <ul id="goal-theme-list" class="alerts-rule-list" aria-label="Список своих тем сбора"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -1707,6 +1880,37 @@ window.addEventListener('message', event => {
   }
 })
 
+const osdSSETopics = [
+  'chat.delete', 'chat.clear', 'chat.status', 'settings', 'chat.screen',
+  'emotes.updated', 'bot.status', 'tts.play', 'tts.skip', 'tts.settings',
+  'tts.state', 'donation', 'channel.event', 'donations.status',
+  'alert.play', 'alert.skip', 'alert.status', 'goal.updated'
+]
+function dispatchOSDTopic(topic, data) {
+  if (topic === 'chat.status') {
+    try {
+      renderChatStatus(JSON.parse(data))
+    } catch {
+      // Ignore malformed status event payloads.
+    }
+  }
+  window.dispatchEvent(new CustomEvent('osd:sse', { detail: { topic, data } }))
+  for (const frame of document.querySelectorAll('iframe')) {
+    try {
+      if (frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: 'osd.sse', topic, data }, location.origin)
+      }
+    } catch {
+      // Ignore detached or cross-origin frames.
+    }
+  }
+}
+const osdEvents = new EventSource('/events')
+osdEvents.onmessage = event => dispatchOSDTopic('chat', event.data)
+for (const topic of osdSSETopics) {
+  osdEvents.addEventListener(topic, event => dispatchOSDTopic(topic, event.data))
+}
+
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
 const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'))
 function selectTab(activeTab) {
@@ -1729,5 +1933,6 @@ for (const tab of tabs) {
 <script src="/tts.js"></script>
 <script src="/donations.js"></script>
 <script src="/alerts.js"></script>
+<script src="/goal.js"></script>
 <script src="/onboarding.js"></script>
 </html>

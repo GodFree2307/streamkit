@@ -160,7 +160,7 @@
 <main aria-live="polite"></main>
 <script>
   const chat = document.querySelector('main')
-  const events = new EventSource('/events')
+  const isEmbedded = window.parent !== window
   const hexColor = /^#[0-9a-fA-F]{6}$/
   const validKinds = new Set(['chat', 'action', 'system'])
   const builtinThemes = new Set(['classic', 'compact', 'bubbles', 'ticker'])
@@ -532,76 +532,6 @@
   loadScreenConfig()
   loadEmoteCatalog()
 
-  events.onopen = () => {
-    loadScreenConfig()
-  }
-
-  events.addEventListener('settings', event => {
-    revision++
-    try {
-      applySettings(JSON.parse(event.data))
-    } catch (error) {
-      console.error('Не удалось применить настройки чата', error)
-    }
-  })
-
-  events.addEventListener('chat.screen', event => {
-    try {
-      const payload = JSON.parse(event.data)
-      if (!payload || typeof payload !== 'object' || payload.id !== screenId) return
-      if (payload.action === 'upsert' && payload.screen) {
-        revision++
-        applyScreen(payload.screen)
-      }
-    } catch (error) {
-      console.error('Не удалось обновить экран чата', error)
-    }
-  })
-
-  events.addEventListener('emotes.updated', () => {
-    loadEmoteCatalog()
-  })
-
-  events.addEventListener('chat.delete', event => {
-    try {
-      const data = JSON.parse(event.data)
-      if (!data || typeof data !== 'object') return
-      const targetId = typeof data.messageId === 'string' && data.messageId ? data.messageId : ''
-      const targetLogin = typeof data.login === 'string' && data.login ? data.login.toLowerCase() : ''
-      if (!targetId && !targetLogin) return
-      for (const el of Array.from(chat.children)) {
-        if ((targetId && el.dataset.id === targetId) || (targetLogin && el.dataset.login === targetLogin)) {
-          removeLine(el)
-        }
-      }
-      postToCustomTheme('osd.theme.delete', { messageId: targetId, login: targetLogin })
-      notifyParentChanged()
-    } catch (error) {
-      console.error('Не удалось обработать удаление сообщения', error)
-    }
-  })
-
-  events.addEventListener('chat.clear', () => {
-    for (const el of Array.from(chat.children)) {
-      clearElementTimer(el)
-    }
-    chat.replaceChildren()
-    postToCustomTheme('osd.theme.clear', {})
-    notifyParentChanged()
-  })
-
-  events.addEventListener('chat.status', event => {
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: 'chat.status', data: event.data }, location.origin)
-    }
-  })
-
-  events.onerror = () => {
-    if (events.readyState === EventSource.CLOSED) {
-      console.error('Поток событий чата закрыт')
-    }
-  }
-
   function formatShortTime(raw) {
     const date = typeof raw === 'string' && raw ? new Date(raw) : new Date()
     if (Number.isNaN(date.getTime())) return ''
@@ -616,8 +546,8 @@
     return ''
   }
 
-  events.onmessage = event => {
-    const msg = parseMessage(event.data)
+  function renderChatData(rawData) {
+    const msg = parseMessage(rawData)
     const kind = validKinds.has(msg.kind) ? msg.kind : 'chat'
     if (screen.hideBots && msg.isBot) return
     if (!screen.showChannelEvents && kind === 'system') return
@@ -690,6 +620,89 @@
     pruneMessages()
     scheduleFade(line, screen.fadeSeconds)
     notifyParentChanged()
+  }
+
+  function handleSSE(topic, data) {
+    switch (topic) {
+      case 'chat':
+        renderChatData(data)
+        break
+      case 'settings':
+        revision++
+        try {
+          applySettings(JSON.parse(data))
+        } catch (error) {
+          console.error('Не удалось применить настройки чата', error)
+        }
+        break
+      case 'chat.screen':
+        try {
+          const payload = JSON.parse(data)
+          if (!payload || typeof payload !== 'object' || payload.id !== screenId) return
+          if (payload.action === 'upsert' && payload.screen) {
+            revision++
+            applyScreen(payload.screen)
+          }
+        } catch (error) {
+          console.error('Не удалось обновить экран чата', error)
+        }
+        break
+      case 'emotes.updated':
+        loadEmoteCatalog()
+        break
+      case 'chat.delete':
+        try {
+          const parsed = JSON.parse(data)
+          if (!parsed || typeof parsed !== 'object') return
+          const targetId = typeof parsed.messageId === 'string' && parsed.messageId ? parsed.messageId : ''
+          const targetLogin = typeof parsed.login === 'string' && parsed.login ? parsed.login.toLowerCase() : ''
+          if (!targetId && !targetLogin) return
+          for (const el of Array.from(chat.children)) {
+            if ((targetId && el.dataset.id === targetId) || (targetLogin && el.dataset.login === targetLogin)) {
+              removeLine(el)
+            }
+          }
+          postToCustomTheme('osd.theme.delete', { messageId: targetId, login: targetLogin })
+          notifyParentChanged()
+        } catch (error) {
+          console.error('Не удалось обработать удаление сообщения', error)
+        }
+        break
+      case 'chat.clear':
+        for (const el of Array.from(chat.children)) {
+          clearElementTimer(el)
+        }
+        chat.replaceChildren()
+        postToCustomTheme('osd.theme.clear', {})
+        notifyParentChanged()
+        break
+      case 'chat.status':
+        if (isEmbedded) {
+          window.parent.postMessage({ type: 'chat.status', data }, location.origin)
+        }
+        break
+    }
+  }
+
+  if (isEmbedded) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const events = new EventSource('/events')
+    events.onopen = () => {
+      loadScreenConfig()
+    }
+    events.onmessage = event => handleSSE('chat', event.data)
+    for (const topic of ['settings', 'chat.screen', 'emotes.updated', 'chat.delete', 'chat.clear', 'chat.status']) {
+      events.addEventListener(topic, event => handleSSE(topic, event.data))
+    }
+    events.onerror = () => {
+      if (events.readyState === EventSource.CLOSED) {
+        console.error('Поток событий чата закрыт')
+      }
+    }
   }
 </script>
 </html>

@@ -99,7 +99,6 @@
   let rulesData = []
   let mediaFiles = []
   let paused = false
-  let eventsSource = null
 
   function clearEl(el) {
     while (el.firstChild) el.removeChild(el.firstChild)
@@ -643,21 +642,18 @@
     }
   })
 
-  function connectEvents() {
-    if (eventsSource) return
-    eventsSource = new EventSource('/events')
-    eventsSource.addEventListener('alert.status', ev => {
-      try {
-        applyStatus(JSON.parse(ev.data))
-      } catch {
-        // Ignore malformed payloads.
-      }
-    })
-  }
+  window.addEventListener('osd:sse', event => {
+    const detail = event.detail
+    if (!detail || detail.topic !== 'alert.status') return
+    try {
+      applyStatus(JSON.parse(detail.data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  })
 
   window.addEventListener('osd:tab-change', event => {
     if (event.detail && event.detail.panelId === 'panel-alerts') {
-      connectEvents()
       refreshAll()
     }
   })

@@ -377,24 +377,37 @@ html, body {
 
   showIdle()
 
-  const stream = new EventSource('/events')
-  stream.addEventListener('alert.play', event => {
-    try {
-      renderAlert(JSON.parse(event.data))
-    } catch {
-      // Ignore malformed payloads.
+  function handleSSE(topic, data) {
+    if (topic === 'alert.play') {
+      try {
+        renderAlert(JSON.parse(data))
+      } catch {
+        // Ignore malformed payloads.
+      }
+      return
     }
-  })
-  stream.addEventListener('alert.skip', event => {
-    try {
-      const data = JSON.parse(event.data)
-      if (data.clear === 'true' || !data.id || data.id === activeId) {
+    if (topic === 'alert.skip') {
+      try {
+        const parsed = JSON.parse(data)
+        if (parsed.clear === 'true' || !parsed.id || parsed.id === activeId) {
+          finishAlert(activeId, false)
+        }
+      } catch {
         finishAlert(activeId, false)
       }
-    } catch {
-      finishAlert(activeId, false)
     }
-  })
+  }
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('alert.play', event => handleSSE('alert.play', event.data))
+    stream.addEventListener('alert.skip', event => handleSSE('alert.skip', event.data))
+  }
 })()
 </script>
 </html>
