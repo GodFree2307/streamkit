@@ -30,6 +30,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/goal"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/obs"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/overlays"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/polls"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
@@ -91,6 +92,10 @@ func counterThemesDirForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "themes", "counters")
 }
 
+func pollThemesDirForDB(db *sql.DB) string {
+	return filepath.Join(dbDataDir(db), "themes", "polls")
+}
+
 func emotesCachePathForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "cache", "emotes.json")
 }
@@ -137,6 +142,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		panic(err)
 	}
 	creditsHTML, err := fs.ReadFile(files, "credits.html")
+	if err != nil {
+		panic(err)
+	}
+	pollsHTML, err := fs.ReadFile(files, "polls.html")
 	if err != nil {
 		panic(err)
 	}
@@ -257,6 +266,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		OverlayHTML:      creditsHTML,
 		Bots:             chatSvc.Bots(),
 		BroadcasterLogin: botSvc.BroadcasterLogin,
+	})
+	pollThemeStore := themes.NewStoreWithBuiltIns(pollThemesDirForDB(db), polls.BuiltInThemes())
+	pollsSvc := polls.Register(ctx, mux, db, bus, tw, polls.Options{
+		OverlayHTML: pollsHTML,
+		ThemeExists: pollThemeStore.Exists,
+	})
+	themes.RegisterNamespace(mux, "/polls/themes", "/themes/polls", pollThemeStore, func(ctx context.Context, slug string) {
+		_ = pollsSvc.ResetTheme(ctx, slug)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions

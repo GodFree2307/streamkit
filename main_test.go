@@ -1103,3 +1103,46 @@ func TestCreditsRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestPollsRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "polls.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	server := handler(ctx, db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/polls", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/polls/settings", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/polls/active", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/polls/themes", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/polls", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/polls/settings", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/polls/active", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/polls/themes", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/polls/settings", `{"enabled":true,"showPolls":true,"showPredictions":true,"autoHideSeconds":10,"theme":"classic","position":"top-right","widthPx":420}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/polls/settings", `{"enabled":true,"showPolls":true,"showPredictions":true,"autoHideSeconds":10,"theme":"classic","position":"top-right","widthPx":420}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/polls/settings", `{"enabled":true,"showPolls":true,"showPredictions":true,"autoHideSeconds":10,"theme":"classic","position":"top-right","widthPx":420}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/polls/simulate", `{"action":"begin","kind":"poll"}`, "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/polls/simulate", `{"action":"begin","kind":"poll"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/polls/simulate", `{"action":"begin","kind":"poll"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/polls/simulate", `{"action":"clear"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/polls/themes", "", "http://evil.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
