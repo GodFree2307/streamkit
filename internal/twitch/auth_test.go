@@ -225,3 +225,92 @@ func TestCallbackRejectsWrongStateTimeoutAndDenial(t *testing.T) {
 		})
 	}
 }
+
+func TestProgressiveScopeUpgradePreservesSessionOnCancelAndGrantsWriteScope(t *testing.T) {
+	a, q := begin(t)
+	grantedWrite := false
+	var changes []Session
+	unsub := a.OnChange(func(s Session) {
+		changes = append(changes, s)
+	})
+	defer unsub()
+
+	a.client.Transport = transport(func(r *http.Request) *http.Response {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			if grantedWrite {
+				return response(200, `{"access_token":"secret-write","refresh_token":"refresh-write","expires_in":3600}`)
+			}
+			return response(200, `{"access_token":"secret-read","refresh_token":"refresh-read","expires_in":3600}`)
+		case "/oauth2/validate":
+			if r.Header.Get("Authorization") == "OAuth secret-write" {
+				return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat","user:write:chat"]}`)
+			}
+			return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat"]}`)
+		}
+		t.Fatalf("unexpected endpoint: %s", r.URL.Path)
+		return nil
+	})
+
+	// Initial login grants read scope only.
+	a.callback(httptest.NewRecorder(), httptest.NewRequest("GET", Callback+"?code=init&state="+q.Get("state"), nil))
+	if a.HasScope(ScopeWriteChat) || !a.HasScope(ScopeReadChat) {
+		t.Fatalf("unexpected initial scopes: %v", a.Session().Scopes)
+	}
+
+	// Unknown scope is rejected.
+	badReq := httptest.NewRequest("POST", "/twitch/upgrade", strings.NewReader("scope=unknown:scope"))
+	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	bw := httptest.NewRecorder()
+	a.upgrade(bw, badReq)
+	if !strings.HasSuffix(bw.Header().Get("Location"), "#invalid") {
+		t.Fatalf("bad upgrade redirect = %q, want #invalid", bw.Header().Get("Location"))
+	}
+
+	// Request user:write:chat upgrade.
+	upReq := httptest.NewRequest("POST", "/twitch/upgrade", strings.NewReader("scope="+ScopeWriteChat))
+	upReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	uw := httptest.NewRecorder()
+	a.upgrade(uw, upReq)
+	u, err := url.Parse(uw.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopesParam := u.Query().Get("scope")
+	if !strings.Contains(scopesParam, ScopeReadChat) || !strings.Contains(scopesParam, ScopeWriteChat) {
+		t.Fatalf("upgrade authorize scopes = %q, want both read and write", scopesParam)
+	}
+
+	// Denying upgrade preserves active read-only session.
+	dw := httptest.NewRecorder()
+	a.callback(dw, httptest.NewRequest("GET", Callback+"?error=access_denied&state="+u.Query().Get("state"), nil))
+	if !strings.HasSuffix(dw.Header().Get("Location"), "#denied") || !a.Session().Active || a.Session().Login != "tester" {
+		t.Fatalf("denied upgrade broke active session: loc=%q session=%+v", dw.Header().Get("Location"), a.Session())
+	}
+
+	// Regular config.Scopes stays read-only.
+	if !slices.Equal(a.config.Scopes, []string{ScopeReadChat}) {
+		t.Fatalf("config.Scopes mutated to %v", a.config.Scopes)
+	}
+
+	// Accepting upgrade adds user:write:chat, emits OnChange, and exposes scopes in /twitch/status.
+	grantedWrite = true
+	uw2 := httptest.NewRecorder()
+	upReq2 := httptest.NewRequest("POST", "/twitch/upgrade", strings.NewReader("scope="+ScopeWriteChat))
+	upReq2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	a.upgrade(uw2, upReq2)
+	u2, _ := url.Parse(uw2.Header().Get("Location"))
+	cw := httptest.NewRecorder()
+	a.callback(cw, httptest.NewRequest("GET", Callback+"?code=ok&state="+u2.Query().Get("state"), nil))
+	if !a.HasScope(ScopeWriteChat) || !a.Session().HasScope(ScopeWriteChat) {
+		t.Fatalf("expected write scope after upgrade, got %v", a.Session().Scopes)
+	}
+	if len(changes) < 2 || !changes[len(changes)-1].HasScope(ScopeWriteChat) {
+		t.Fatalf("expected OnChange with write scope, got %+v", changes)
+	}
+	sw := httptest.NewRecorder()
+	a.status(sw, httptest.NewRequest("GET", "/twitch/status", nil))
+	if !strings.Contains(sw.Body.String(), `"user:write:chat"`) || strings.Contains(sw.Body.String(), "secret") {
+		t.Fatalf("unexpected status JSON: %s", sw.Body.String())
+	}
+}

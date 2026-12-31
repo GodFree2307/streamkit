@@ -13,7 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
@@ -42,7 +44,7 @@ func handler(ctx context.Context, db *sql.DB) http.Handler {
 	return newHandler(ctx, db, defaultPingInterval)
 }
 
-func themesDirForDB(db *sql.DB) string {
+func dbDataDir(db *sql.DB) string {
 	if db != nil {
 		rows, err := db.Query(`PRAGMA database_list`)
 		if err == nil {
@@ -54,12 +56,20 @@ func themesDirForDB(db *sql.DB) string {
 					file string
 				)
 				if err := rows.Scan(&seq, &name, &file); err == nil && name == "main" && file != "" {
-					return filepath.Join(filepath.Dir(file), "themes", "chat")
+					return filepath.Dir(file)
 				}
 			}
 		}
 	}
-	return filepath.Join(os.TempDir(), "osd-themes")
+	return filepath.Join(os.TempDir(), "osd-data")
+}
+
+func themesDirForDB(db *sql.DB) string {
+	return filepath.Join(dbDataDir(db), "themes", "chat")
+}
+
+func emotesCachePathForDB(db *sql.DB) string {
+	return filepath.Join(dbDataDir(db), "cache", "emotes.json")
 }
 
 func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) http.Handler {
@@ -125,6 +135,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		ThemeExists: themeStore.Exists,
 	})
 	chat.RegisterLive(ctx, mux, bus, tw, chatSvc)
+	emotes.Register(ctx, mux, bus, tw, emotes.Options{
+		CachePath: emotesCachePathForDB(db),
+	})
+	bot.Register(ctx, mux, db, bus, tw, bot.Options{})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)
 	})

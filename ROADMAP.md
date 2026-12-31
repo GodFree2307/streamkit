@@ -102,10 +102,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite or disk cache with TTL and manual refresh; no new Twitch scopes.
 - **Depends on:** 1.1, 1.4
 - **Deliverables:**
-  - [ ] Implement `internal/emotes` fetcher + in-memory/disk cache for Twitch emote URLs (from EventSub fragments) plus global & channel sets from 7TV, BTTV, and FFZ with graceful provider fallback.
-  - [ ] Build safe DOM fragment renderer (`document.createTextNode` + `<img>` with `https:` host allowlist, `alt` fallback text, `loading="lazy"`, zero `innerHTML`).
-  - [ ] Add per-provider enable toggles and emote scale factor per chat screen.
-  - [ ] Support graceful reload when a streamer updates channel emotes (`POST /emotes/refresh`).
+  - [x] Implement `internal/emotes` fetcher + in-memory/disk cache for Twitch emote URLs (from EventSub fragments) plus global & channel sets from 7TV, BTTV, and FFZ with graceful provider fallback.
+  - [x] Build safe DOM fragment renderer (`document.createTextNode` + `<img>` with `https:` host allowlist, `alt` fallback text, `loading="lazy"`, zero `innerHTML`).
+  - [x] Add per-provider enable toggles and emote scale factor per chat screen.
+  - [x] Support graceful reload when a streamer updates channel emotes (`POST /emotes/refresh`).
 - **Done when:** Mocked provider responses verify caching/fallback/URL filtering, and mixed text + emote + hostile markup strings render emotes cleanly while escaping markup as text.
 
 ### 1.6 Chat Bot (Commands, Timers & Event Auto-Replies)
@@ -116,11 +116,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite tables `bot_commands`, `bot_timers`, `bot_event_replies`; progressive Twitch scopes: `user:write:chat` (and `user:bot` if needed for separate bot flows).
 - **Depends on:** 1.2, 1.3
 - **Deliverables:**
-  - [ ] Add progressive OAuth scope upgrade flow so existing users can grant `user:write:chat` cleanly (with optional separate bot account or broadcaster identity).
-  - [ ] Build unified `internal/bot` command registry allowing other modules to register built-in commands (`!commands`, `!deaths`, `!tts`, `!quote`, etc.) alongside user-defined commands.
-  - [ ] Support command variables (`{user}`, `{1}`, `{args}`, `{uptime}`, `{viewers}`), role permissions (everyone, subscriber, VIP, moderator, broadcaster), global & per-user cooldowns, and search/group filters in dashboard UI.
-  - [ ] Implement periodic timers with interval, minimum chat activity threshold, and "only while stream is live" guard.
-  - [ ] Implement event auto-replies (stream start/end, follow, sub, resub, gift sub, raid, bits, donation) with 2-second burst spacing to respect rate limits.
+  - [x] Add progressive OAuth scope upgrade flow so existing users can grant `user:write:chat` cleanly (with optional separate bot account or broadcaster identity).
+  - [x] Build unified `internal/bot` command registry allowing other modules to register built-in commands (`!commands`, `!deaths`, `!tts`, `!quote`, etc.) alongside user-defined commands.
+  - [x] Support command variables (`{user}`, `{1}`, `{args}`, `{uptime}`, `{viewers}`), role permissions (everyone, subscriber, VIP, moderator, broadcaster), global & per-user cooldowns, and search/group filters in dashboard UI.
+  - [x] Implement periodic timers with interval, minimum chat activity threshold, and "only while stream is live" guard.
+  - [x] Implement event auto-replies (stream start/end, follow, sub, resub, gift sub, raid, bits, donation) with 2-second burst spacing to respect rate limits.
 - **Done when:** Command parser, template substitution, permissions, cooldowns, and burst throttling pass unit tests; bot replies work in chat when write scope is authorized.
 
 ### 1.7 Chat Text-to-Speech (TTS)

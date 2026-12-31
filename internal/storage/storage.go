@@ -61,6 +61,50 @@ var baseMigrations = []Migration{
 			updated_at          TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 4,
+		SQL: `ALTER TABLE chat_screens ADD COLUMN show_twitch_emotes INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_7tv_emotes    INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_bttv_emotes   INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN show_ffz_emotes    INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE chat_screens ADD COLUMN emote_scale        REAL NOT NULL DEFAULT 1.0;`,
+	},
+	{
+		Version: 5,
+		SQL: `CREATE TABLE IF NOT EXISTS bot_commands (
+			id              TEXT PRIMARY KEY,
+			trigger         TEXT NOT NULL UNIQUE,
+			response        TEXT NOT NULL,
+			group_name      TEXT NOT NULL DEFAULT '',
+			permission      TEXT NOT NULL DEFAULT 'everyone',
+			cooldown_global INTEGER NOT NULL DEFAULT 5,
+			cooldown_user   INTEGER NOT NULL DEFAULT 15,
+			enabled         INTEGER NOT NULL DEFAULT 1,
+			usage_count     INTEGER NOT NULL DEFAULT 0,
+			created_at      TEXT NOT NULL,
+			updated_at      TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_bot_commands_group ON bot_commands (group_name);
+
+		CREATE TABLE IF NOT EXISTS bot_timers (
+			id               TEXT PRIMARY KEY,
+			name             TEXT NOT NULL,
+			message          TEXT NOT NULL,
+			interval_seconds INTEGER NOT NULL DEFAULT 900,
+			min_chat_lines   INTEGER NOT NULL DEFAULT 5,
+			only_when_live   INTEGER NOT NULL DEFAULT 1,
+			enabled          INTEGER NOT NULL DEFAULT 1,
+			created_at       TEXT NOT NULL,
+			updated_at       TEXT NOT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS bot_event_replies (
+			event_type       TEXT PRIMARY KEY,
+			template         TEXT NOT NULL,
+			enabled          INTEGER NOT NULL DEFAULT 0,
+			updated_at       TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

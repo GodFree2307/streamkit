@@ -747,7 +747,7 @@ func Register(mux *http.ServeMux, store *Store, onDelete func(ctx context.Contex
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self' 'unsafe-inline' https://static-cdn.jtvnw.net; connect-src 'none'; form-action 'none'; base-uri 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self' 'unsafe-inline' https://static-cdn.jtvnw.net https://cdn.7tv.app https://cdn.betterttv.net https://cdn.frankerfacez.com; connect-src 'none'; form-action 'none'; base-uri 'self'")
 		http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 	})
 }
