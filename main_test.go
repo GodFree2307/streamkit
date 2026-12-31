@@ -960,3 +960,53 @@ func TestOBSRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestCountersRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "counters.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	server := handler(ctx, db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/counters", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/overlay/counter/deaths", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/dock/counters", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/counters", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/counters/deaths", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/counters/deaths/log", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/counters/audio", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/counters/themes", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/overlay/counter/deaths", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/dock/counters", "", "", http.StatusOK},
+		{http.MethodPost, "http://" + address + "/counters", `{"id":"c1","name":"Test","kind":"number"}`, "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/counters", `{"id":"c1","name":"Test","kind":"number"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/counters", `{"id":"c1","name":"Test","kind":"number"}`, "http://" + address, http.StatusCreated},
+		{http.MethodPut, "http://" + address + "/counters/c1", `{"name":"Test2","kind":"number"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/counters/c1", `{"name":"Test2","kind":"number"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/counters/c1/adjust", `{"action":"increment"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/counters/c1/adjust", `{"action":"increment"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/counters/c1/test-zero", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/counters/c1/test-zero", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/counters/c1/bindings", `{"eventType":"follow","delta":1}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/counters/audio", "", "http://evil.example", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/counters/c1", "", "http://evil.example", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/counters/c1", "", "http://" + address, http.StatusNoContent},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}

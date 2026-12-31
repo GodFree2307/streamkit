@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Счётчик</title>
+<style>
+  :root {
+    color-scheme: dark;
+    background: transparent;
+    --accent: #abf2d0;
+    --text: #f2eff8;
+    --bg: #14131a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+  }
+  #root {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 10px;
+  }
+  .counter-card {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+    max-width: 100%;
+    color: var(--text);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .counter-card.is-bump { transform: scale(1.06); }
+  .counter-label {
+    font-size: 16px;
+    font-weight: 600;
+    opacity: .88;
+    white-space: nowrap;
+  }
+  .counter-value {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  .counter-status {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    opacity: .72;
+    align-self: center;
+  }
+  .counter-card[data-theme="badge"] {
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
+  }
+  .counter-card[data-theme="big-number"] {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    padding: 6px 12px;
+    text-shadow: 0 3px 16px rgba(0, 0, 0, .85);
+  }
+  .counter-card[data-theme="big-number"] .counter-label {
+    font-size: 15px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .counter-card[data-theme="big-number"] .counter-value {
+    font-size: 56px;
+    color: var(--text);
+  }
+  .counter-card[data-theme="neon"] {
+    padding: 12px 22px;
+    border-radius: 16px;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .counter-card[data-theme="neon"] .counter-value {
+    text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .counter-card[data-theme="scoreboard"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .42);
+    text-align: center;
+  }
+  .counter-card[data-theme="scoreboard"] .counter-label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    opacity: .8;
+  }
+  .counter-card[data-theme="scoreboard"] .counter-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 40px;
+    letter-spacing: .04em;
+  }
+  .counter-card.is-zero {
+    border-color: #ff8c9e;
+    box-shadow: 0 0 22px rgba(255, 140, 158, .5);
+  }
+  .counter-card.is-zero .counter-value {
+    color: #ff8c9e;
+  }
+  .custom-counter-frame {
+    border: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    display: block;
+  }
+  .empty-state {
+    font-size: 14px;
+    opacity: .65;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(20, 19, 26, .65);
+  }
+</style>
+<div id="root">
+  <div id="card" class="counter-card" data-theme="badge" hidden>
+    <span id="label" class="counter-label"></span>
+    <span id="value" class="counter-value">0</span>
+    <span id="status" class="counter-status" hidden></span>
+  </div>
+  <div id="empty" class="empty-state" hidden>Счётчик не найден</div>
+</div>
+<script>
+(() => {
+  const parts = location.pathname.split('/').filter(Boolean)
+  const counterId = decodeURIComponent(parts[parts.length - 1] || '').toLowerCase()
+  const root = document.querySelector('#root')
+  const card = document.querySelector('#card')
+  const labelEl = document.querySelector('#label')
+  const valueEl = document.querySelector('#value')
+  const statusEl = document.querySelector('#status')
+  const emptyEl = document.querySelector('#empty')
+
+  const builtinThemes = new Set(['badge', 'big-number', 'neon', 'scoreboard'])
+  const hexRE = /^#[0-9a-fA-F]{6}$/
+
+  let lastSnap = null
+  let lastText = ''
+  let customThemeKey = ''
+  let customFrame = null
+  let audioCtx = null
+  let bumpTimer = null
+  let zeroFlashUntil = 0
+  let zeroFlashText = ''
+  let zeroFlashTimer = null
+
+  function safeHex(val, fallback, allowTransparent) {
+    const t = typeof val === 'string' ? val.trim().toLowerCase() : ''
+    if (allowTransparent && t === 'transparent') return 'transparent'
+    return hexRE.test(t) ? t : fallback
+  }
+
+  function formatNumber(v) {
+    if (!Number.isFinite(v)) return '0'
+    if (Math.abs(v - Math.round(v)) < 1e-6) return String(Math.round(v))
+    return v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor((Number(sec) || 0) + 0.001))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const r = s % 60
+    const pad = n => String(n).padStart(2, '0')
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`
+  }
+
+  function computeDisplay(snap) {
+    const now = Date.now()
+    if (snap.kind === 'number') {
+      return `${snap.prefix || ''}${formatNumber(Number(snap.currentValue) || 0)}${snap.suffix || ''}`
+    }
+    if (snap.kind === 'uptime') {
+      return snap.displayValue || `${snap.prefix || ''}офлайн${snap.suffix || ''}`
+    }
+    if (snap.kind === 'stopwatch') {
+      let elapsed = Number(snap.elapsedSeconds) || 0
+      if (snap.running && snap.timerStartedAt) {
+        const started = Date.parse(snap.timerStartedAt)
+        if (!Number.isNaN(started)) elapsed += Math.max(0, (now - started) / 1000)
+      }
+      return `${snap.prefix || ''}${formatDuration(elapsed)}${snap.suffix || ''}`
+    }
+    if (snap.timerState === 'finished' && snap.zeroText) {
+      return snap.zeroText
+    }
+    let rem = Number(snap.remainingSeconds) || 0
+    if (snap.running && snap.timerTargetAt) {
+      const target = Date.parse(snap.timerTargetAt)
+      if (!Number.isNaN(target)) rem = Math.max(0, (target - now) / 1000)
+    }
+    return `${snap.prefix || ''}${formatDuration(rem)}${snap.suffix || ''}`
+  }
+
+  function postToCustom(snap) {
+    if (!customFrame || !customFrame.contentWindow) return
+    try {
+      customFrame.contentWindow.postMessage({ type: 'osd.counter', data: snap }, '*')
+    } catch {
+      // Ignore detached frame errors.
+    }
+  }
+
+  function teardownCustom() {
+    if (customFrame) {
+      customFrame.remove()
+      customFrame = null
+    }
+    customThemeKey = ''
+    root.hidden = false
+  }
+
+  async function mountCustom(themeId) {
+    if (customThemeKey === themeId && customFrame) {
+      if (lastSnap) postToCustom(lastSnap)
+      return
+    }
+    teardownCustom()
+    customThemeKey = themeId
+    try {
+      const resp = await fetch('/counters/themes', { cache: 'no-store' })
+      if (!resp.ok) throw new Error(resp.status)
+      const data = await resp.json()
+      const list = Array.isArray(data.themes) ? data.themes : []
+      const match = list.find(t => t && t.id === themeId && !t.builtIn)
+      if (!match) {
+        teardownCustom()
+        card.dataset.theme = 'badge'
+        return
+      }
+      const entry = typeof match.entry === 'string' && match.entry ? match.entry : 'index.html'
+      const safeEntry = entry.split('/').map(encodeURIComponent).join('/')
+      const frame = document.createElement('iframe')
+      frame.className = 'custom-counter-frame'
+      frame.setAttribute('sandbox', 'allow-scripts')
+      frame.title = 'Пользовательская тема счётчика'
+      frame.src = `/themes/counters/${encodeURIComponent(match.id)}/${safeEntry}`
+      frame.addEventListener('load', () => {
+        if (lastSnap) postToCustom(lastSnap)
+      })
+      customFrame = frame
+      root.hidden = true
+      document.body.appendChild(frame)
+    } catch {
+      teardownCustom()
+      card.dataset.theme = 'badge'
+    }
+  }
+
+  function render() {
+    if (!lastSnap) return
+    const snap = lastSnap
+    const theme = typeof snap.theme === 'string' && snap.theme ? snap.theme : 'badge'
+    if (!builtinThemes.has(theme)) {
+      mountCustom(theme)
+      postToCustom(snap)
+      return
+    }
+    teardownCustom()
+    emptyEl.hidden = true
+    card.hidden = false
+    card.dataset.theme = theme
+    card.style.setProperty('--accent', safeHex(snap.accentColor, '#abf2d0', false))
+    card.style.setProperty('--text', safeHex(snap.textColor, '#f2eff8', false))
+    const bg = safeHex(snap.bgColor, '#14131a', true)
+    card.style.setProperty('--bg', theme === 'big-number' ? 'transparent' : bg)
+
+    const display = computeDisplay(snap)
+    const isFlashing = Date.now() < zeroFlashUntil
+    const isZero = snap.timerState === 'finished' || isFlashing
+    card.classList.toggle('is-zero', isZero)
+
+    if (snap.prefix || snap.suffix || snap.kind === 'number') {
+      labelEl.textContent = snap.name || ''
+      labelEl.hidden = theme === 'badge' && Boolean(snap.prefix)
+    } else {
+      labelEl.textContent = snap.name || ''
+      labelEl.hidden = false
+    }
+    const shownText = (isFlashing && zeroFlashText) ? zeroFlashText : display
+    valueEl.textContent = shownText
+
+    if (snap.statusLabel === 'Ждёт эфира' || snap.statusLabel === 'На паузе') {
+      statusEl.textContent = snap.statusLabel
+      statusEl.hidden = snap.kind === 'number'
+    } else {
+      statusEl.hidden = true
+    }
+
+    if (lastText && lastText !== shownText) {
+      card.classList.add('is-bump')
+      clearTimeout(bumpTimer)
+      bumpTimer = setTimeout(() => card.classList.remove('is-bump'), 180)
+    }
+    lastText = shownText
+  }
+
+  function playSynth(kind) {
+    if (!kind || kind === 'none') return
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext
+      if (!Ctx) return
+      if (!audioCtx) audioCtx = new Ctx()
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+      const now = audioCtx.currentTime
+      const patterns = {
+        chime: [[523.25, 0, 0.25], [659.25, 0.12, 0.3], [783.99, 0.24, 0.45]],
+        bell: [[880, 0, 0.65], [1760, 0, 0.25]],
+        gong: [[110, 0, 1.1], [165, 0.02, 0.9]],
+        fanfare: [[523.25, 0, 0.18], [659.25, 0.15, 0.18], [783.99, 0.3, 0.22], [1046.5, 0.48, 0.5]],
+        alarm: [[740, 0, 0.14], [587.33, 0.18, 0.14], [740, 0.36, 0.14], [587.33, 0.54, 0.2]]
+      }
+      const notes = patterns[kind] || patterns.chime
+      for (const [freq, offset, dur] of notes) {
+        const osc = audioCtx.createOscillator()
+        const gain = audioCtx.createGain()
+        osc.type = kind === 'gong' ? 'sine' : 'triangle'
+        osc.frequency.setValueAtTime(freq, now + offset)
+        gain.gain.setValueAtTime(0.001, now + offset)
+        gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur)
+        osc.connect(gain)
+        gain.connect(audioCtx.destination)
+        osc.start(now + offset)
+        osc.stop(now + offset + dur + 0.05)
+      }
+    } catch {
+      // Ignore autoplay errors when muted.
+    }
+  }
+
+  function handleZero(ev) {
+    if (!ev || ev.counterId !== counterId) return
+    zeroFlashUntil = Date.now() + 6000
+    zeroFlashText = typeof ev.zeroText === 'string' ? ev.zeroText : ''
+    clearTimeout(zeroFlashTimer)
+    zeroFlashTimer = setTimeout(() => {
+      zeroFlashUntil = 0
+      zeroFlashText = ''
+      render()
+    }, 6050)
+    card.classList.add('is-zero')
+    if (ev.zeroSoundUrl) {
+      const a = new Audio(ev.zeroSoundUrl)
+      a.play().catch(() => {})
+    } else {
+      playSynth(ev.zeroSound)
+    }
+    render()
+  }
+
+  async function loadInitial() {
+    if (!counterId) {
+      card.hidden = true
+      emptyEl.hidden = false
+      return
+    }
+    try {
+      const resp = await fetch(`/counters/${encodeURIComponent(counterId)}`, { cache: 'no-store' })
+      if (!resp.ok) throw new Error(resp.status)
+      lastSnap = await resp.json()
+      render()
+    } catch {
+      card.hidden = true
+      emptyEl.hidden = false
+    }
+  }
+
+  function handleSSE(topic, data) {
+    try {
+      const payload = JSON.parse(data)
+      if (topic === 'counter.updated' && payload.id === counterId) {
+        lastSnap = payload
+        render()
+      } else if (topic === 'counter.deleted' && payload.id === counterId) {
+        lastSnap = null
+        card.hidden = true
+        emptyEl.hidden = false
+      } else if (topic === 'counter.zero') {
+        handleZero(payload)
+      }
+    } catch {
+      // Ignore malformed payloads.
+    }
+  }
+
+  loadInitial()
+  setInterval(() => {
+    if (lastSnap && lastSnap.running && lastSnap.kind !== 'number') {
+      render()
+    }
+  }, 500)
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('counter.updated', ev => handleSSE('counter.updated', ev.data))
+    stream.addEventListener('counter.deleted', ev => handleSSE('counter.deleted', ev.data))
+    stream.addEventListener('counter.zero', ev => handleSSE('counter.zero', ev.data))
+  }
+})()
+</script>
+</html>

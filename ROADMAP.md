@@ -257,11 +257,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `counters`, `counter_bindings`, `counter_log` tables; no new Twitch scopes.
 - **Depends on:** 1.6, 2.1, 3.1
 - **Deliverables:**
-  - [ ] Implement numeric counters with initial value, reset, min/max bounds, audit log, dashboard/OBS-dock `+`/`-` buttons, and chat commands (e.g. `!deaths+`, `!deaths =10`, `!deaths reset`).
-  - [ ] Implement timer modes: Twitch stream uptime, countdown, stopwatch, and persistent **Subathon** (survives restarts via SQLite target/remaining state, optional "only tick while live", commands `start`, `pause`, `reset`, `+5m`, `-30s`, `=10m`).
-  - [ ] Support automatic event bindings (donation, sub, resub, gift sub, bits, Channel Point reward, raid, follow): per event or per N units with fractional remainder carry-over, amount min/max bounds, keyword match, and reward-title substring match.
-  - [ ] Support zero-reached actions: built-in or custom audio (`mp3`/`wav`/`ogg`), final text, chat message, and OBS scene switch.
-  - [ ] Ship built-in themes (Badge, Big Number, Neon, Scoreboard) plus custom folder/ZIP theme support.
+  - [x] Implement numeric counters with initial value, reset, min/max bounds, audit log, dashboard/OBS-dock `+`/`-` buttons, and chat commands (e.g. `!deaths+`, `!deaths =10`, `!deaths reset`).
+  - [x] Implement timer modes: Twitch stream uptime, countdown, stopwatch, and persistent **Subathon** (survives restarts via SQLite target/remaining state, optional "only tick while live", commands `start`, `pause`, `reset`, `+5m`, `-30s`, `=10m`).
+  - [x] Support automatic event bindings (donation, sub, resub, gift sub, bits, Channel Point reward, raid, follow): per event or per N units with fractional remainder carry-over, amount min/max bounds, keyword match, and reward-title substring match.
+  - [x] Support zero-reached actions: built-in or custom audio (`mp3`/`wav`/`ogg`), final text, chat message, and OBS scene switch.
+  - [x] Ship built-in themes (Badge, Big Number, Neon, Scoreboard) plus custom folder/ZIP theme support.
 - **Done when:** Remainder carry-over math and restart persistence are covered by unit tests, and timer zero-actions trigger cleanly via mocked OBS and bot interfaces.
 
 ### 3.3 Special Event Overlays (Stream-End Countdown & Raid Overlay)
@@ -431,7 +431,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Done |
 | 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Done |
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Done |
-| 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Planned |
+| 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Done |
 | 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Planned |
 | 3.4 | End-of-Stream Credits & Image Export | `credits`, `chat`, `donations`, `storage` | `/overlay/credits` | — | 1.3, 2.1, 3.1 | Planned |
 | 3.5 | Live Twitch Polls & Predictions | `polls`, `twitch` | `/overlay/polls` | `+channel:read:polls`, `channel:read:predictions` | 1.4, 2.1 | Planned |

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSD — Счётчики</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14131a;
+    --card: #1d1b26;
+    --border: rgba(255, 255, 255, .11);
+    --text: #f2eff8;
+    --muted: #a6a0b8;
+    --accent: #abf2d0;
+    --danger: #ff8c9e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    font-size: 13px;
+  }
+  .dock {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .head h1 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .meta {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  button {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: #272433;
+    color: var(--text);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: #343045; }
+  button.accent {
+    background: var(--accent);
+    color: #111613;
+    border-color: transparent;
+  }
+  button.danger {
+    color: var(--danger);
+    border-color: rgba(255, 140, 158, .35);
+  }
+  .toast {
+    font-size: 11px;
+    color: var(--muted);
+    min-height: 14px;
+  }
+</style>
+<div class="dock">
+  <div class="head">
+    <h1>Счётчики и таймеры</h1>
+    <button id="refresh-btn" type="button" title="Обновить">↻</button>
+  </div>
+  <div id="list" class="list"></div>
+  <div id="toast" class="toast" role="status"></div>
+</div>
+<script>
+(() => {
+  const listEl = document.querySelector('#list')
+  const toastEl = document.querySelector('#toast')
+  const refreshBtn = document.querySelector('#refresh-btn')
+  let items = []
+
+  function clearEl(el) {
+    while (el.firstChild) el.removeChild(el.firstChild)
+  }
+
+  function formatNumber(v) {
+    if (!Number.isFinite(v)) return '0'
+    if (Math.abs(v - Math.round(v)) < 1e-6) return String(Math.round(v))
+    return v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor((Number(sec) || 0) + 0.001))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const r = s % 60
+    const pad = n => String(n).padStart(2, '0')
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`
+  }
+
+  function displayValue(snap) {
+    const now = Date.now()
+    if (snap.kind === 'number') {
+      return `${snap.prefix || ''}${formatNumber(Number(snap.currentValue) || 0)}${snap.suffix || ''}`
+    }
+    if (snap.kind === 'uptime') return snap.displayValue || 'офлайн'
+    if (snap.kind === 'stopwatch') {
+      let elapsed = Number(snap.elapsedSeconds) || 0
+      if (snap.running && snap.timerStartedAt) {
+        const started = Date.parse(snap.timerStartedAt)
+        if (!Number.isNaN(started)) elapsed += Math.max(0, (now - started) / 1000)
+      }
+      return formatDuration(elapsed)
+    }
+    let rem = Number(snap.remainingSeconds) || 0
+    if (snap.running && snap.timerTargetAt) {
+      const target = Date.parse(snap.timerTargetAt)
+      if (!Number.isNaN(target)) rem = Math.max(0, (target - now) / 1000)
+    }
+    return formatDuration(rem)
+  }
+
+  function flash(msg) {
+    toastEl.textContent = msg
+  }
+
+  async function adjust(id, body) {
+    try {
+      const resp = await fetch(`/counters/${encodeURIComponent(id)}/adjust`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, source: 'dock' })
+      })
+      if (!resp.ok) throw new Error(await resp.text())
+      const snap = await resp.json()
+      upsert(snap)
+      flash(`${snap.name}: ${snap.displayValue}`)
+    } catch (err) {
+      flash(`Ошибка: ${err.message || ''}`)
+    }
+  }
+
+  function upsert(snap) {
+    const idx = items.findIndex(x => x.id === snap.id)
+    if (idx >= 0) items[idx] = snap
+    else items.push(snap)
+    render()
+  }
+
+  function makeBtn(text, cls, handler) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    if (cls) btn.className = cls
+    btn.textContent = text
+    btn.addEventListener('click', handler)
+    return btn
+  }
+
+  function render() {
+    clearEl(listEl)
+    if (!items.length) {
+      const empty = document.createElement('div')
+      empty.className = 'meta'
+      empty.textContent = 'Счётчиков пока нет.'
+      listEl.appendChild(empty)
+      return
+    }
+    for (const snap of items) {
+      const card = document.createElement('div')
+      card.className = 'card'
+      const top = document.createElement('div')
+      top.className = 'card-top'
+      const name = document.createElement('span')
+      name.className = 'name'
+      name.textContent = snap.name
+      const val = document.createElement('span')
+      val.className = 'val'
+      val.dataset.id = snap.id
+      val.textContent = displayValue(snap)
+      top.append(name, val)
+      card.appendChild(top)
+
+      const btns = document.createElement('div')
+      btns.className = 'btns'
+      if (snap.kind === 'number') {
+        btns.append(
+          makeBtn('−', '', () => adjust(snap.id, { action: 'decrement' })),
+          makeBtn('+', 'accent', () => adjust(snap.id, { action: 'increment' })),
+          makeBtn('↺', 'danger', () => adjust(snap.id, { action: 'reset' }))
+        )
+      } else if (snap.kind === 'uptime') {
+        const meta = document.createElement('span')
+        meta.className = 'meta'
+        meta.textContent = snap.statusLabel || 'Аптайм'
+        btns.appendChild(meta)
+      } else {
+        const toggle = snap.timerState === 'running'
+          ? makeBtn('⏸', '', () => adjust(snap.id, { action: 'pause' }))
+          : makeBtn('▶', 'accent', () => adjust(snap.id, { action: 'start' }))
+        btns.append(toggle)
+        if (snap.kind === 'countdown' || snap.kind === 'subathon') {
+          btns.append(
+            makeBtn('−1м', '', () => adjust(snap.id, { action: 'add', delta: -60 })),
+            makeBtn('+1м', '', () => adjust(snap.id, { action: 'add', delta: 60 })),
+            makeBtn('+5м', '', () => adjust(snap.id, { action: 'add', delta: 300 }))
+          )
+        }
+        btns.append(makeBtn('↺', 'danger', () => adjust(snap.id, { action: 'reset' })))
+      }
+      card.appendChild(btns)
+      listEl.appendChild(card)
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const resp = await fetch('/counters', { cache: 'no-store' })
+      if (!resp.ok) throw new Error(resp.status)
+      const data = await resp.json()
+      items = Array.isArray(data.counters) ? data.counters : []
+      render()
+    } catch {
+      flash('Не удалось загрузить счётчики.')
+    }
+  }
+
+  function handleSSE(topic, data) {
+    try {
+      const payload = JSON.parse(data)
+      if (topic === 'counter.updated') upsert(payload)
+      else if (topic === 'counter.deleted') {
+        items = items.filter(x => x.id !== payload.id)
+        render()
+      }
+    } catch {
+      // Ignore malformed payloads.
+    }
+  }
+
+  refreshBtn.addEventListener('click', loadAll)
+  loadAll()
+
+  setInterval(() => {
+    for (const snap of items) {
+      if (!snap.running || snap.kind === 'number') continue
+      const el = listEl.querySelector(`.val[data-id="${CSS.escape(snap.id)}"]`)
+      if (el) el.textContent = displayValue(snap)
+    }
+  }, 500)
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('counter.updated', ev => handleSSE('counter.updated', ev.data))
+    stream.addEventListener('counter.deleted', ev => handleSSE('counter.deleted', ev.data))
+  }
+})()
+</script>
+</html>
