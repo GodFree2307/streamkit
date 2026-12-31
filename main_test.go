@@ -762,3 +762,39 @@ func TestAlertsRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestGoalRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "goal.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/goal", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/goal", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/goal/settings", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/goal/state", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/goal/themes", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/goal/settings", `{"title":"Test","targetAmount":5000}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/goal/settings", `{"title":"Test","targetAmount":5000}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/goal/settings", `{"title":"Test","targetAmount":5000}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/goal/test", `{"delta":500}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/goal/test", `{"delta":500}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/goal/themes", `{}`, "http://evil.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}

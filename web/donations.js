@@ -59,7 +59,6 @@
   let providersData = []
   let runtimeByProvider = {}
   let statusLoaded = false
-  let eventsSource = null
 
   function clearEl(el) {
     while (el.firstChild) el.removeChild(el.firstChild)
@@ -554,35 +553,28 @@
 
   feedRefresh.addEventListener('click', () => refreshAll())
 
-  function connectEvents() {
-    if (eventsSource) return
-    eventsSource = new EventSource('/events')
-    eventsSource.addEventListener('donations.status', ev => {
+  window.addEventListener('osd:sse', event => {
+    const detail = event.detail
+    if (!detail) return
+    if (detail.topic === 'donations.status') {
       try {
-        applyStatus(JSON.parse(ev.data))
+        applyStatus(JSON.parse(detail.data))
       } catch {
         // Ignore malformed payloads.
       }
-    })
-    eventsSource.addEventListener('donation', () => {
+      return
+    }
+    if (detail.topic === 'donation' || detail.topic === 'channel.event') {
       loadRecent().catch(() => {})
       loadStatus().catch(() => {})
-    })
-    eventsSource.addEventListener('channel.event', () => {
-      loadRecent().catch(() => {})
-      loadStatus().catch(() => {})
-    })
-  }
+    }
+  })
 
   window.addEventListener('osd:tab-change', event => {
     if (event.detail && event.detail.panelId === 'panel-donations') {
-      connectEvents()
       refreshAll()
     }
   })
 
-  refreshAll().then(() => {
-    if (!statusLoaded) return
-    connectEvents()
-  })
+  refreshAll()
 })()

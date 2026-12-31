@@ -24,6 +24,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donations"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/goal"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
@@ -77,6 +78,10 @@ func themesDirForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "themes", "chat")
 }
 
+func goalThemesDirForDB(db *sql.DB) string {
+	return filepath.Join(dbDataDir(db), "themes", "goal")
+}
+
 func emotesCachePathForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "cache", "emotes.json")
 }
@@ -95,6 +100,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		panic(err)
 	}
 	alertsHTML, err := fs.ReadFile(files, "alerts.html")
+	if err != nil {
+		panic(err)
+	}
+	goalHTML, err := fs.ReadFile(files, "goal.html")
 	if err != nil {
 		panic(err)
 	}
@@ -172,6 +181,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	alerts.Register(ctx, mux, db, bus, ttsSvc, alerts.Options{
 		DataDir:     dbDataDir(db),
 		OverlayHTML: alertsHTML,
+	})
+	goalThemeStore := themes.NewStoreWithBuiltIns(goalThemesDirForDB(db), goal.BuiltInThemes())
+	goalSvc := goal.Register(ctx, mux, db, bus, goal.Options{
+		OverlayHTML: goalHTML,
+		ThemeExists: goalThemeStore.Exists,
+	})
+	themes.RegisterNamespace(mux, "/goal/themes", "/themes/goal", goalThemeStore, func(ctx context.Context, slug string) {
+		_ = goalSvc.ResetTheme(ctx, slug)
 	})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)

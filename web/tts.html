@@ -238,31 +238,46 @@ html, body {
     })
     .catch(() => {})
 
-  const stream = new EventSource('/events')
-  stream.addEventListener('tts.play', event => {
-    try {
-      handlePlay(JSON.parse(event.data))
-    } catch {
-      // Ignore malformed payloads.
+  function handleSSE(topic, data) {
+    if (topic === 'tts.play') {
+      try {
+        handlePlay(JSON.parse(data))
+      } catch {
+        // Ignore malformed payloads.
+      }
+      return
     }
-  })
-  stream.addEventListener('tts.skip', event => {
-    try {
-      const data = JSON.parse(event.data)
-      if (data.clear === 'true' || !data.id || data.id === activeId) {
+    if (topic === 'tts.skip') {
+      try {
+        const parsed = JSON.parse(data)
+        if (parsed.clear === 'true' || !parsed.id || parsed.id === activeId) {
+          stopPlayback()
+        }
+      } catch {
         stopPlayback()
       }
-    } catch {
-      stopPlayback()
+      return
     }
-  })
-  stream.addEventListener('tts.settings', event => {
-    try {
-      applySettings(JSON.parse(event.data))
-    } catch {
-      // Ignore malformed payloads.
+    if (topic === 'tts.settings') {
+      try {
+        applySettings(JSON.parse(data))
+      } catch {
+        // Ignore malformed payloads.
+      }
     }
-  })
+  }
+
+  if (window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || !event.data || event.data.type !== 'osd.sse') return
+      handleSSE(event.data.topic, event.data.data)
+    })
+  } else {
+    const stream = new EventSource('/events')
+    stream.addEventListener('tts.play', event => handleSSE('tts.play', event.data))
+    stream.addEventListener('tts.skip', event => handleSSE('tts.skip', event.data))
+    stream.addEventListener('tts.settings', event => handleSSE('tts.settings', event.data))
+  }
 })()
 </script>
 </body>
