@@ -458,6 +458,43 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 .don-scopes-line { font-size: .875rem; color: #c3becd; margin: 4px 0 8px; }
 #panel-donations .field > input,
 #panel-donations .field > select { flex: 0 0 auto; }
+#panel-alerts .field > input,
+#panel-alerts .field > select,
+#panel-alerts .field > textarea { flex: 0 0 auto; }
+.alerts-preview-frame {
+  width: 100%;
+  height: 240px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: transparent;
+  margin-top: 12px;
+}
+.alerts-rule-card {
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.alerts-rule-card.is-disabled { opacity: .62; }
+.alerts-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.alerts-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,.25);
+  vertical-align: middle;
+}
 </style>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Навигация">
@@ -471,6 +508,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
       <button id="tab-tts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tts">Озвучка (TTS)</button>
       <button id="tab-donations" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donations">Донаты и события</button>
+      <button id="tab-alerts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-alerts">Оповещения</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -1229,6 +1267,316 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="don-recent-events" class="don-feed-list" aria-live="polite"></ul>
     </section>
   </div>
+  <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+    <section aria-labelledby="alerts-overlay-title">
+      <h2 id="alerts-overlay-title">Оверлей оповещений и очередь</h2>
+      <p>Добавьте <code>/overlay/donate/alerts</code> как источник «Браузер» в OBS с размером <code>1920×1080</code> и прозрачным фоном.</p>
+      <div class="row">
+        <input id="alerts-overlay-url" type="url" readonly aria-label="URL оверлея оповещений">
+        <button id="alerts-copy" type="button">Скопировать URL</button>
+      </div>
+      <p id="alerts-copy-status" class="status" role="status"></p>
+      <iframe class="alerts-preview-frame" src="/overlay/donate/alerts?preview=1" title="Предпросмотр оповещений"></iframe>
+      <p id="alerts-status-text" class="status section-spacer" role="status">Загружаем очередь оповещений…</p>
+      <div class="row">
+        <button id="alerts-pause-toggle" type="button" disabled>Пауза</button>
+        <button id="alerts-skip" class="button-secondary" type="button">Пропустить</button>
+        <button id="alerts-replay" class="button-secondary" type="button" disabled>Повторить последний</button>
+        <button id="alerts-clear" class="button-secondary" type="button">Очистить очередь</button>
+        <button id="alerts-refresh" class="button-secondary" type="button">Обновить</button>
+      </div>
+      <div class="chip-bar section-spacer" aria-label="Тест без реального доната">
+        <span class="meta" style="margin:0;">Тест без реального доната:</span>
+        <button class="chip-btn" type="button" data-alert-preset="don-150">Донат 150 ₽</button>
+        <button class="chip-btn" type="button" data-alert-preset="don-600">Донат 600 ₽</button>
+        <button class="chip-btn" type="button" data-alert-preset="don-1500">Донат 1500 ₽</button>
+        <button class="chip-btn" type="button" data-alert-preset="gift">Подарок</button>
+        <button class="chip-btn" type="button" data-alert-preset="follow">Фоллоу</button>
+        <button class="chip-btn" type="button" data-alert-preset="sub-prime">Подписка Prime</button>
+        <button class="chip-btn" type="button" data-alert-preset="raid">Рейд</button>
+        <button class="chip-btn" type="button" data-alert-preset="bits">Bits</button>
+      </div>
+      <form id="alerts-test-custom-form" class="row" style="margin-top: 8px;">
+        <input id="alerts-test-user" type="text" maxlength="80" placeholder="Ник для теста" value="Тестовый зритель" aria-label="Ник для тестового оповещения">
+        <input id="alerts-test-amount" type="number" min="1" step="any" value="150" style="max-width: 120px;" aria-label="Сумма для теста">
+        <input id="alerts-test-message" type="text" maxlength="300" placeholder="Текст для проверки оповещения" aria-label="Текст тестового оповещения">
+        <button type="submit" class="button-secondary">Тест</button>
+      </form>
+      <p id="alerts-control-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="alerts-global-title">
+      <h2 id="alerts-global-title">Общие настройки</h2>
+      <form id="alerts-global-form">
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="alerts-enabled" type="checkbox" checked>
+            Оповещения включены
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="alerts-min-donation">
+            Минимальная сумма доната (базовая валюта)
+            <input id="alerts-min-donation" type="number" min="0" step="any" value="0">
+          </label>
+          <label class="field" for="alerts-default-duration">
+            Длительность по умолчанию (сек)
+            <input id="alerts-default-duration" type="number" min="2" max="60" step="1" value="6">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit">Сохранить общие настройки</button>
+        </div>
+      </form>
+      <p id="alerts-global-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="alerts-rules-title">
+      <div class="row" style="justify-content: space-between;">
+        <h2 id="alerts-rules-title" style="margin: 0;">Правила и уровни сумм</h2>
+        <select id="alerts-filter-event" aria-label="Фильтр правил по типу события">
+          <option value="">Все события</option>
+          <option value="donation">Донат</option>
+          <option value="gift">Подарок</option>
+          <option value="follow">Фоллоу</option>
+          <option value="sub">Подписка</option>
+          <option value="resub">Продление</option>
+          <option value="gift_sub">Подарочные подписки</option>
+          <option value="raid">Рейд</option>
+          <option value="bits">Bits</option>
+          <option value="redemption">Баллы канала</option>
+        </select>
+      </div>
+      <ul id="alerts-rules-list" class="alerts-rule-list" aria-label="Список правил оповещений"></ul>
+      <form id="alerts-rule-form" class="section-spacer">
+        <h3 id="alerts-rule-form-title" style="margin: 14px 0 10px; font-size: 1rem;">Новое правило оповещения</h3>
+        <input id="alerts-rule-id" type="hidden" value="">
+        <div class="field-grid">
+          <label class="field" for="alerts-rule-name">
+            Название правила
+            <input id="alerts-rule-name" type="text" maxlength="80" required placeholder="Например, Крупный донат">
+          </label>
+          <label class="field" for="alerts-rule-event">
+            Тип события
+            <select id="alerts-rule-event">
+              <option value="donation">Донат</option>
+              <option value="gift">Подарок</option>
+              <option value="follow">Фоллоу</option>
+              <option value="sub">Подписка</option>
+              <option value="resub">Продление</option>
+              <option value="gift_sub">Подарочные подписки</option>
+              <option value="raid">Рейд</option>
+              <option value="bits">Bits</option>
+              <option value="redemption">Баллы канала</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-min">
+            От суммы (≥)
+            <input id="alerts-rule-min" type="number" min="0" step="any" value="0">
+          </label>
+          <label class="field advanced-only" for="alerts-rule-exact">
+            Ровная сумма (приоритетнее ≥)
+            <input id="alerts-rule-exact" type="number" min="0" step="any" value="0">
+          </label>
+          <label class="field advanced-only" for="alerts-rule-user">
+            Только для зрителя (логин/ник)
+            <input id="alerts-rule-user" type="text" maxlength="80" placeholder="Необязательно">
+          </label>
+          <label class="field" for="alerts-rule-tier">
+            Вариант / уровень (Prime, Tier 1…)
+            <input id="alerts-rule-tier" type="text" maxlength="40" placeholder="Необязательно">
+          </label>
+          <label class="field advanced-only" for="alerts-rule-priority">
+            Приоритет
+            <input id="alerts-rule-priority" type="number" step="1" value="0">
+          </label>
+          <label class="field" for="alerts-rule-duration">
+            Длительность (сек)
+            <input id="alerts-rule-duration" type="number" min="2" max="60" step="1" value="6">
+          </label>
+          <label class="field" for="alerts-rule-media">
+            Медиафайл (картинка / GIF / видео)
+            <select id="alerts-rule-media">
+              <option value="">Без медиа</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-sound">
+            Звук оповещения
+            <select id="alerts-rule-sound">
+              <option value="">Без звука</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-font">
+            Шрифт
+            <select id="alerts-rule-font">
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Inter">Inter</option>
+              <option value="Montserrat">Montserrat</option>
+              <option value="Rubik">Rubik</option>
+              <option value="JetBrains Mono">JetBrains Mono</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Impact">Impact</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-enter">
+            Анимация входа
+            <select id="alerts-rule-enter">
+              <option value="fade_up">Появление снизу</option>
+              <option value="fade_down">Появление сверху</option>
+              <option value="slide_left">Выезд справа</option>
+              <option value="slide_right">Выезд слева</option>
+              <option value="zoom">Увеличение</option>
+              <option value="fade">Плавное появление</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-exit">
+            Анимация выхода
+            <select id="alerts-rule-exit">
+              <option value="fade_down">Уход вниз</option>
+              <option value="fade_up">Уход вверх</option>
+              <option value="slide_right">Уход вправо</option>
+              <option value="slide_left">Уход влево</option>
+              <option value="zoom">Уменьшение</option>
+              <option value="fade">Плавное исчезновение</option>
+            </select>
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="alerts-rule-volume">
+            Громкость
+            <input id="alerts-rule-volume" class="tts-range" type="range" min="0" max="100" step="1" value="80">
+            <span id="alerts-rule-volume-val" class="tts-range-value">80%</span>
+          </label>
+          <label class="checkbox-row" for="alerts-rule-media-size">
+            Размер медиа
+            <input id="alerts-rule-media-size" class="tts-range" type="range" min="80" max="720" step="10" value="280">
+            <span id="alerts-rule-media-size-val" class="tts-range-value">280 px</span>
+          </label>
+          <label class="checkbox-row" for="alerts-rule-text-size">
+            Размер текста
+            <input id="alerts-rule-text-size" class="tts-range" type="range" min="16" max="96" step="2" value="36">
+            <span id="alerts-rule-text-size-val" class="tts-range-value">36 px</span>
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="alerts-rule-text-color">
+            Текст
+            <input id="alerts-rule-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="checkbox-row" for="alerts-rule-accent-color">
+            Акцент
+            <input id="alerts-rule-accent-color" type="color" value="#abf2d0">
+          </label>
+          <label class="checkbox-row" for="alerts-rule-bg-color">
+            Фон
+            <input id="alerts-rule-bg-color" type="color" value="#14131a">
+          </label>
+          <label class="checkbox-row">
+            <input id="alerts-rule-bg-transparent" type="checkbox">
+            Прозрачный фон карточки
+          </label>
+        </div>
+        <label class="field" for="alerts-rule-template">
+          Шаблон заголовка
+          <input id="alerts-rule-template" type="text" maxlength="300" value="{user} задонатил {amount} {currency}">
+        </label>
+        <div class="chip-bar" aria-label="Переменные шаблона оповещения">
+          <span class="meta" style="margin:0;">Переменные:</span>
+          <button class="chip-btn" type="button" data-alert-var="{user}">{user}</button>
+          <button class="chip-btn" type="button" data-alert-var="{amount}">{amount}</button>
+          <button class="chip-btn" type="button" data-alert-var="{currency}">{currency}</button>
+          <button class="chip-btn" type="button" data-alert-var="{message}">{message}</button>
+          <button class="chip-btn" type="button" data-alert-var="{months}">{months}</button>
+          <button class="chip-btn" type="button" data-alert-var="{viewers}">{viewers}</button>
+          <button class="chip-btn" type="button" data-alert-var="{title}">{title}</button>
+          <button class="chip-btn" type="button" data-alert-var="{gift}">{gift}</button>
+          <button class="chip-btn" type="button" data-alert-var="{giftPrice}">{giftPrice}</button>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="alerts-rule-tts">
+            Озвучка (TTS) для оповещения
+            <select id="alerts-rule-tts">
+              <option value="off">Выключена</option>
+              <option value="provider">Движок TTS по умолчанию</option>
+              <option value="piper">Piper (офлайн)</option>
+              <option value="browser">Голос браузера</option>
+              <option value="vosk">Vosk TTS</option>
+              <option value="yandex">Yandex SpeechKit</option>
+            </select>
+          </label>
+          <label class="field" for="alerts-rule-tts-min">
+            Озвучивать от суммы
+            <input id="alerts-rule-tts-min" type="number" min="0" step="any" value="0">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="alerts-rule-enabled" type="checkbox" checked>
+            Правило включено
+          </label>
+          <label class="checkbox-row">
+            <input id="alerts-rule-gift-hide-photo" type="checkbox">
+            Скрывать фото подарка
+          </label>
+          <label class="checkbox-row">
+            <input id="alerts-rule-gift-hide-price" type="checkbox">
+            Скрывать цену подарка
+          </label>
+          <label class="checkbox-row">
+            <input id="alerts-rule-gift-read-name" type="checkbox" checked>
+            Озвучивать название подарка
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit">Сохранить правило</button>
+          <button id="alerts-rule-cancel" class="button-secondary" type="button" hidden>Отмена</button>
+        </div>
+      </form>
+      <p id="alerts-rule-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="alerts-media-title">
+      <h2 id="alerts-media-title">Медиафайлы оповещений</h2>
+      <p>Хранятся локально в папке <code>media/alerts/</code> (до 15 МБ на файл). SVG и HTML запрещены в целях безопасности.</p>
+      <form id="alerts-media-form" class="row">
+        <input id="alerts-media-file" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.mp3,.wav,.ogg,.flac,.m4a" aria-label="Загрузить медиафайл">
+        <button type="submit">Загрузить файл</button>
+      </form>
+      <p id="alerts-media-status" class="status" role="status"></p>
+      <ul id="alerts-media-list" class="alerts-rule-list" aria-label="Загруженные медиафайлы"></ul>
+    </section>
+    <section aria-labelledby="alerts-import-title">
+      <details>
+        <summary><strong id="alerts-import-title">Импорт правил из DonationAlerts / DonatePay / DonateX (JSON)</strong></summary>
+        <p class="meta section-spacer">Внешние ссылки на картинки и звуки автоматически удаляются — после импорта выберите локальные файлы из библиотеки выше.</p>
+        <form id="alerts-import-form">
+          <div class="field-grid">
+            <label class="field" for="alerts-import-source">
+              Формат источника
+              <select id="alerts-import-source">
+                <option value="auto">Определить автоматически</option>
+                <option value="donationalerts">DonationAlerts</option>
+                <option value="donatepay">DonatePay</option>
+                <option value="donatex">DonateX</option>
+                <option value="native">Open Stream Dashboard JSON</option>
+              </select>
+            </label>
+          </div>
+          <label class="field" for="alerts-import-json">
+            JSON с правилами
+            <textarea id="alerts-import-json" rows="5" placeholder='{"variations":[{"name":"Донат","min_amount":100,"duration":6}]}'></textarea>
+          </label>
+          <div class="row options-row">
+            <label class="checkbox-row">
+              <input id="alerts-import-replace" type="checkbox">
+              Заменить текущие правила целиком
+            </label>
+          </div>
+          <div class="row">
+            <button type="submit" class="button-secondary">Импортировать правила</button>
+          </div>
+        </form>
+        <p id="alerts-import-status" class="status" role="status"></p>
+      </details>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -1380,5 +1728,6 @@ for (const tab of tabs) {
 <script src="/bot.js"></script>
 <script src="/tts.js"></script>
 <script src="/donations.js"></script>
+<script src="/alerts.js"></script>
 <script src="/onboarding.js"></script>
 </html>

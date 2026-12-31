@@ -722,3 +722,43 @@ func TestDonationsRoutesHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestAlertsRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "alerts.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := handler(t.Context(), db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/overlay/donate/alerts", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/overlay/donate/alerts", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/alerts/rules", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/alerts/status", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/alerts/media", "", "", http.StatusOK},
+		{http.MethodPut, "http://" + address + "/alerts/rules", `{"settings":{"enabled":true}}`, "", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/alerts/rules", `{"settings":{"enabled":true}}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/alerts/rules", `{"settings":{"enabled":true}}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/alerts/test", `{"eventType":"follow"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/alerts/test", `{"eventType":"follow","user":"Tester"}`, "http://" + address, http.StatusAccepted},
+		{http.MethodPost, "http://" + address + "/alerts/queue/pause", `{"paused":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/alerts/queue/pause", `{"paused":true}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/alerts/queue/skip", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/alerts/queue/replay", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/alerts/import", `{"payload":[]}`, "http://evil.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}

@@ -383,3 +383,55 @@ func TestPiperVoiceAndArchiveInstallersValidatePathsAndLicenses(t *testing.T) {
 		t.Fatal("expected extractZipSafe to reject path traversal entry")
 	}
 }
+
+func TestSynthesizeForAlertWorksWhenChatTTSDisabled(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "tts-alert.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mux := http.NewServeMux()
+	bus := new(events.Bus)
+	mock := &mockEngine{
+		id: EnginePiper,
+		result: SynthesizeResult{
+			Audio:       []byte("RIFFmockwav"),
+			ContentType: "audio/wav",
+			Duration:    1200 * time.Millisecond,
+		},
+	}
+	svc := register(t.Context(), mux, db, bus, nil, nil, nil, Options{
+		DataDir: t.TempDir(),
+		Engines: map[string]Engine{EnginePiper: mock},
+	})
+	cfg := DefaultSettings()
+	cfg.Enabled = false
+	if _, err := svc.store.SaveSettings(t.Context(), SettingsUpdate{Enabled: &cfg.Enabled}); err != nil {
+		t.Fatal(err)
+	}
+	svc.mu.Lock()
+	svc.settings = cfg
+	svc.mu.Unlock()
+
+	ev, err := svc.SynthesizeForAlert(t.Context(), EnginePiper, "Привет из алерта!")
+	if err != nil {
+		t.Fatalf("SynthesizeForAlert(piper) err = %v", err)
+	}
+	if ev.Mode != "audio" || !strings.HasPrefix(ev.AudioURL, "/tts/audio/alert-tts-") {
+		t.Fatalf("unexpected audio PlayEvent: %+v", ev)
+	}
+	rw := httptest.NewRecorder()
+	mux.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, ev.AudioURL, nil))
+	if rw.Code != http.StatusOK || rw.Body.String() != "RIFFmockwav" {
+		t.Fatalf("GET %s = %d %q", ev.AudioURL, rw.Code, rw.Body.String())
+	}
+
+	// Unknown engine falls back to browser speech mode.
+	bev, err := svc.SynthesizeForAlert(t.Context(), "unknown-engine", "Тест фоллбэка")
+	if err != nil {
+		t.Fatalf("SynthesizeForAlert(fallback) err = %v", err)
+	}
+	if bev.Mode != "browser" || bev.Engine != EngineBrowser {
+		t.Fatalf("unexpected fallback PlayEvent: %+v", bev)
+	}
+}

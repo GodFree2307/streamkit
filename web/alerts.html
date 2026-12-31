@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stream Dashboard — Оповещения</title>
+<style>
+:root {
+  color-scheme: dark;
+  background: transparent;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.alert-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  max-width: min(92vw, 980px);
+  padding: 24px 32px;
+  border-radius: 20px;
+  border: 2px solid #abf2d0;
+  background: rgba(20, 19, 26, 0.92);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.alert-media {
+  display: block;
+  max-width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.alert-headline {
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+.alert-gift-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.alert-message {
+  margin: 0;
+  max-width: 780px;
+  line-height: 1.38;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.94;
+}
+.unlock-btn {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  pointer-events: auto;
+  padding: 8px 14px;
+  border: 1px solid #abf2d0;
+  border-radius: 10px;
+  background: rgba(16, 16, 20, 0.9);
+  color: #abf2d0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.preview-idle {
+  padding: 10px 16px;
+  border: 1px dashed rgba(171, 242, 208, 0.35);
+  border-radius: 12px;
+  background: rgba(16, 16, 20, 0.55);
+  color: #c3becd;
+  font-size: 14px;
+}
+.preview-mode .alert-card {
+  padding: 14px 18px;
+  gap: 8px;
+  transform-origin: center;
+}
+
+@keyframes enter-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes exit-fade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes enter-fade_up { from { opacity: 0; transform: translateY(42px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes exit-fade_up { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-42px); } }
+@keyframes enter-fade_down { from { opacity: 0; transform: translateY(-42px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes exit-fade_down { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(42px); } }
+@keyframes enter-slide_left { from { opacity: 0; transform: translateX(80px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes exit-slide_left { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(-80px); } }
+@keyframes enter-slide_right { from { opacity: 0; transform: translateX(-80px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes exit-slide_right { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(80px); } }
+@keyframes enter-zoom { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: scale(1); } }
+@keyframes exit-zoom { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.78); } }
+</style>
+<body>
+<div id="stage" class="stage"></div>
+<script>
+(() => {
+  const stage = document.querySelector('#stage')
+  const preview = new URLSearchParams(location.search).get('preview') === '1'
+  if (preview) document.body.classList.add('preview-mode')
+
+  const validAnims = new Set(['fade', 'fade_up', 'fade_down', 'slide_left', 'slide_right', 'zoom'])
+  const hexColorRE = /^#[0-9a-fA-F]{6}$/
+  const soundAudio = new Audio()
+  const ttsAudio = new Audio()
+  soundAudio.preload = 'auto'
+  ttsAudio.preload = 'auto'
+
+  let activeId = ''
+  let exitTimer = null
+  let endTimer = null
+  let unlockBtn = null
+  let idleHint = null
+
+  function clearEl(el) {
+    while (el.firstChild) el.removeChild(el.firstChild)
+  }
+
+  function showIdle() {
+    if (!preview) return
+    clearEl(stage)
+    idleHint = document.createElement('div')
+    idleHint.className = 'preview-idle'
+    idleHint.textContent = 'Предпросмотр оповещений (1920×1080, прозрачный фон)'
+    stage.appendChild(idleHint)
+  }
+
+  function safeHex(val, fallback, allowTransparent) {
+    if (allowTransparent && typeof val === 'string' && val.toLowerCase() === 'transparent') {
+      return 'transparent'
+    }
+    return typeof val === 'string' && hexColorRE.test(val) ? val : fallback
+  }
+
+  function safeMediaUrl(raw) {
+    if (typeof raw !== 'string') return ''
+    if (/^\/alerts\/media\/[a-z0-9][a-z0-9._-]{0,80}$/.test(raw) && !raw.includes('..')) {
+      return raw
+    }
+    return ''
+  }
+
+  function safeHttpsUrl(raw) {
+    if (typeof raw !== 'string' || !raw || raw.length > 512) return ''
+    try {
+      const u = new URL(raw)
+      return u.protocol === 'https:' ? u.href : ''
+    } catch {
+      return ''
+    }
+  }
+
+  function clearTimers() {
+    if (exitTimer) { clearTimeout(exitTimer); exitTimer = null }
+    if (endTimer) { clearTimeout(endTimer); endTimer = null }
+  }
+
+  function stopAudio() {
+    for (const a of [soundAudio, ttsAudio]) {
+      try {
+        a.pause()
+        a.removeAttribute('src')
+        a.load()
+      } catch {
+        // Ignore media reset errors.
+      }
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel() } catch {}
+    }
+  }
+
+  function notifyComplete(id) {
+    if (!id) return
+    fetch('/alerts/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    }).catch(() => {})
+  }
+
+  function showUnlock(retryFn) {
+    if (unlockBtn) return
+    unlockBtn = document.createElement('button')
+    unlockBtn.type = 'button'
+    unlockBtn.className = 'unlock-btn'
+    unlockBtn.textContent = 'Включить звук оповещений'
+    unlockBtn.addEventListener('click', () => {
+      unlockBtn.remove()
+      unlockBtn = null
+      retryFn()
+    })
+    document.body.appendChild(unlockBtn)
+  }
+
+  function playAlertSound(url, vol) {
+    if (!url) return
+    soundAudio.volume = Math.min(1, Math.max(0, Number(vol) || 0.8))
+    soundAudio.src = url
+    const p = soundAudio.play()
+    if (p && typeof p.catch === 'function') {
+      p.catch(err => {
+        if (err && err.name === 'NotAllowedError') {
+          showUnlock(() => soundAudio.play().catch(() => {}))
+        }
+      })
+    }
+  }
+
+  function playAlertTTS(ev) {
+    if (!ev.ttsMode) return
+    const vol = Math.min(1, Math.max(0, Number(ev.ttsVolume) || Number(ev.volume) || 0.8))
+    if (ev.ttsMode === 'audio' && typeof ev.ttsAudioUrl === 'string' && ev.ttsAudioUrl.startsWith('/tts/audio/')) {
+      ttsAudio.volume = vol
+      ttsAudio.src = ev.ttsAudioUrl
+      const p = ttsAudio.play()
+      if (p && typeof p.catch === 'function') {
+        p.catch(err => {
+          if (err && err.name === 'NotAllowedError') {
+            showUnlock(() => ttsAudio.play().catch(() => {}))
+          }
+        })
+      }
+      return
+    }
+    if (ev.ttsMode === 'browser' && typeof ev.ttsText === 'string' && ev.ttsText && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+      try {
+        const u = new SpeechSynthesisUtterance(ev.ttsText)
+        u.lang = 'ru-RU'
+        u.volume = vol
+        u.rate = Math.min(2, Math.max(0.5, Number(ev.ttsRate) || 1))
+        window.speechSynthesis.cancel()
+        window.speechSynthesis.speak(u)
+      } catch {
+        // Ignore browser speech errors in headless views.
+      }
+    }
+  }
+
+  function finishAlert(id, notify) {
+    if (activeId !== id) return
+    clearTimers()
+    stopAudio()
+    activeId = ''
+    clearEl(stage)
+    showIdle()
+    if (notify) notifyComplete(id)
+  }
+
+  function renderAlert(ev) {
+    if (!ev || typeof ev.id !== 'string') return
+    clearTimers()
+    stopAudio()
+    activeId = ev.id
+    clearEl(stage)
+
+    const card = document.createElement('div')
+    card.className = 'alert-card'
+    const textColor = safeHex(ev.textColor, '#f2eff8', false)
+    const accentColor = safeHex(ev.accentColor, '#abf2d0', false)
+    const bgColor = safeHex(ev.bgColor, '#14131a', true)
+    card.style.color = textColor
+    card.style.borderColor = accentColor
+    card.style.background = bgColor === 'transparent' ? 'transparent' : bgColor
+    if (bgColor === 'transparent') {
+      card.style.boxShadow = 'none'
+    }
+    if (typeof ev.fontFamily === 'string' && ev.fontFamily) {
+      card.style.fontFamily = `"${ev.fontFamily}", "Segoe UI", system-ui, sans-serif`
+    }
+
+    const scale = preview ? 0.55 : 1
+    const mediaSize = Math.round(Math.min(720, Math.max(80, Number(ev.mediaSize) || 280)) * scale)
+    const textSize = Math.round(Math.min(96, Math.max(16, Number(ev.textSize) || 36)) * scale)
+
+    const giftImg = ev.isGift && !ev.hideGiftPhoto ? safeHttpsUrl(ev.giftImageUrl) : ''
+    const localMedia = safeMediaUrl(ev.mediaUrl)
+    if (giftImg) {
+      const img = document.createElement('img')
+      img.className = 'alert-media'
+      img.src = giftImg
+      img.alt = typeof ev.giftName === 'string' ? ev.giftName : 'Подарок'
+      img.style.width = `${mediaSize}px`
+      card.appendChild(img)
+    } else if (localMedia) {
+      if (ev.mediaKind === 'video') {
+        const video = document.createElement('video')
+        video.className = 'alert-media'
+        video.src = localMedia
+        video.autoplay = true
+        video.playsInline = true
+        video.loop = true
+        video.muted = true
+        video.style.width = `${mediaSize}px`
+        card.appendChild(video)
+      } else {
+        const img = document.createElement('img')
+        img.className = 'alert-media'
+        img.src = localMedia
+        img.alt = typeof ev.ruleName === 'string' ? ev.ruleName : 'Оповещение'
+        img.style.width = `${mediaSize}px`
+        card.appendChild(img)
+      }
+    }
+
+    const headline = document.createElement('h1')
+    headline.className = 'alert-headline'
+    headline.style.fontSize = `${textSize}px`
+    headline.style.color = accentColor
+    headline.textContent = typeof ev.headline === 'string' ? ev.headline : ''
+    card.appendChild(headline)
+
+    if (ev.isGift && (ev.giftName || (!ev.hideGiftPrice && Number(ev.giftPrice) > 0))) {
+      const giftRow = document.createElement('div')
+      giftRow.className = 'alert-gift-row'
+      const parts = []
+      if (typeof ev.giftName === 'string' && ev.giftName) parts.push(ev.giftName)
+      if (!ev.hideGiftPrice && Number(ev.giftPrice) > 0) {
+        parts.push(`${ev.giftPrice} ${ev.currency || 'RUB'}`)
+      }
+      giftRow.textContent = parts.join(' · ')
+      card.appendChild(giftRow)
+    }
+
+    if (typeof ev.message === 'string' && ev.message.trim()) {
+      const msg = document.createElement('p')
+      msg.className = 'alert-message'
+      msg.style.fontSize = `${Math.max(14, Math.round(textSize * 0.62))}px`
+      msg.textContent = ev.message
+      card.appendChild(msg)
+    }
+
+    const enterAnim = validAnims.has(ev.enterAnim) ? ev.enterAnim : 'fade_up'
+    const exitAnim = validAnims.has(ev.exitAnim) ? ev.exitAnim : 'fade_down'
+    card.style.animation = `enter-${enterAnim} 420ms cubic-bezier(.22,1,.36,1) forwards`
+    stage.appendChild(card)
+
+    const soundURL = safeMediaUrl(ev.soundUrl)
+    if (soundURL) playAlertSound(soundURL, ev.volume)
+    playAlertTTS(ev)
+
+    const duration = Math.min(60000, Math.max(1500, Number(ev.durationMs) || 6000))
+    const exitLead = Math.min(400, Math.floor(duration / 4))
+    exitTimer = setTimeout(() => {
+      if (activeId !== ev.id) return
+      card.style.animation = `exit-${exitAnim} ${exitLead}ms ease-in forwards`
+    }, duration - exitLead)
+    endTimer = setTimeout(() => finishAlert(ev.id, true), duration)
+  }
+
+  showIdle()
+
+  const stream = new EventSource('/events')
+  stream.addEventListener('alert.play', event => {
+    try {
+      renderAlert(JSON.parse(event.data))
+    } catch {
+      // Ignore malformed payloads.
+    }
+  })
+  stream.addEventListener('alert.skip', event => {
+    try {
+      const data = JSON.parse(event.data)
+      if (data.clear === 'true' || !data.id || data.id === activeId) {
+        finishAlert(activeId, false)
+      }
+    } catch {
+      finishAlert(activeId, false)
+    }
+  })
+})()
+</script>
+</html>
