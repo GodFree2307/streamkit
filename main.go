@@ -26,6 +26,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/goal"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/obs"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/settings"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/storage"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/themes"
@@ -201,6 +202,7 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	donatestats.Register(ctx, mux, db, bus, botSvc, donatestats.Options{
 		OverlayHTML: donateStatsHTML,
 	})
+	obs.Register(ctx, mux, db, bus, obs.Options{})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 		callback := r.Host == "localhost:8787" && r.URL.Path == twitch.Callback && r.Method == http.MethodGet

@@ -32,12 +32,37 @@ func testDB(t *testing.T) *sql.DB {
 
 type streamRecorder struct {
 	*httptest.ResponseRecorder
+	ctx    context.Context
 	frames chan string
 }
 
 func (w *streamRecorder) Flush() {
-	w.frames <- w.Body.String()
+	frame := w.Body.String()
 	w.Body.Reset()
+	if w.ctx != nil {
+		select {
+		case w.frames <- frame:
+		case <-w.ctx.Done():
+		}
+		return
+	}
+	w.frames <- frame
+}
+
+func nextSSEFrame(t *testing.T, ctx context.Context, frames <-chan string) string {
+	t.Helper()
+	for {
+		select {
+		case frame := <-frames:
+			if strings.HasPrefix(frame, "event: obs.status\n") {
+				continue
+			}
+			return frame
+		case <-ctx.Done():
+			t.Fatal("timed out waiting for SSE frame")
+			return ""
+		}
+	}
 }
 
 func decodeChatFrame(t *testing.T, frame string) chat.Message {
@@ -59,7 +84,7 @@ func TestDemoReachesConnectedOverlay(t *testing.T) {
 	done := make(chan struct{})
 
 	events := httptest.NewRequest(http.MethodGet, "http://"+address+"/events", nil).WithContext(ctx)
-	stream := &streamRecorder{httptest.NewRecorder(), make(chan string, 2)}
+	stream := &streamRecorder{httptest.NewRecorder(), ctx, make(chan string, 16)}
 	go func() {
 		defer close(done)
 		server.ServeHTTP(stream, events)
@@ -69,13 +94,8 @@ func TestDemoReachesConnectedOverlay(t *testing.T) {
 		<-done
 	}()
 
-	select {
-	case frame := <-stream.frames:
-		if frame != ": connected\n\n" {
-			t.Fatalf("initial frame = %q", frame)
-		}
-	case <-ctx.Done():
-		t.Fatal("overlay did not connect")
+	if frame := nextSSEFrame(t, ctx, stream.frames); frame != ": connected\n\n" {
+		t.Fatalf("initial frame = %q", frame)
 	}
 
 	demo := httptest.NewRequest(http.MethodPost, "http://"+address+"/demo", nil)
@@ -86,14 +106,10 @@ func TestDemoReachesConnectedOverlay(t *testing.T) {
 		t.Fatalf("demo status = %d", response.Code)
 	}
 
-	select {
-	case frame := <-stream.frames:
-		msg := decodeChatFrame(t, frame)
-		if msg.Source != "demo" || msg.Author != "Demo" || msg.Color != "#abf2d0" || msg.Text != "Привет, чат! Оверлей работает 👋" || msg.Kind != "chat" || msg.ID == "" || msg.Timestamp == "" {
-			t.Fatalf("demo message = %+v", msg)
-		}
-	case <-ctx.Done():
-		t.Fatal("overlay did not receive demo")
+	frame := nextSSEFrame(t, ctx, stream.frames)
+	msg := decodeChatFrame(t, frame)
+	if msg.Source != "demo" || msg.Author != "Demo" || msg.Color != "#abf2d0" || msg.Text != "Привет, чат! Оверлей работает 👋" || msg.Kind != "chat" || msg.ID == "" || msg.Timestamp == "" {
+		t.Fatalf("demo message = %+v", msg)
 	}
 }
 
@@ -103,7 +119,7 @@ func TestCustomDemoReachesConnectedOverlay(t *testing.T) {
 	done := make(chan struct{})
 
 	eventsReq := httptest.NewRequest(http.MethodGet, "http://"+address+"/events", nil).WithContext(ctx)
-	stream := &streamRecorder{httptest.NewRecorder(), make(chan string, 2)}
+	stream := &streamRecorder{httptest.NewRecorder(), ctx, make(chan string, 16)}
 	go func() {
 		defer close(done)
 		server.ServeHTTP(stream, eventsReq)
@@ -113,11 +129,7 @@ func TestCustomDemoReachesConnectedOverlay(t *testing.T) {
 		<-done
 	}()
 
-	select {
-	case <-stream.frames:
-	case <-ctx.Done():
-		t.Fatal("overlay did not connect")
-	}
+	_ = nextSSEFrame(t, ctx, stream.frames)
 
 	body := `{"author":"Tester","color":"#123456","kind":"system","text":"first\n<script>alert(1)</script>"}`
 	demo := httptest.NewRequest(http.MethodPost, "http://"+address+"/demo", strings.NewReader(body))
@@ -128,15 +140,11 @@ func TestCustomDemoReachesConnectedOverlay(t *testing.T) {
 		t.Fatalf("demo status = %d: %s", response.Code, response.Body.String())
 	}
 
-	select {
-	case frame := <-stream.frames:
-		msg := decodeChatFrame(t, frame)
-		wantText := "first\n<script>alert(1)</script>"
-		if msg.Author != "Tester" || msg.Color != "#123456" || msg.Kind != "system" || msg.Text != wantText {
-			t.Fatalf("custom demo message = %+v", msg)
-		}
-	case <-ctx.Done():
-		t.Fatal("overlay did not receive custom demo")
+	frame := nextSSEFrame(t, ctx, stream.frames)
+	msg := decodeChatFrame(t, frame)
+	wantText := "first\n<script>alert(1)</script>"
+	if msg.Author != "Tester" || msg.Color != "#123456" || msg.Kind != "system" || msg.Text != wantText {
+		t.Fatalf("custom demo message = %+v", msg)
 	}
 }
 
@@ -146,7 +154,7 @@ func TestEventsSendsKeepAlivePing(t *testing.T) {
 	done := make(chan struct{})
 
 	eventsReq := httptest.NewRequest(http.MethodGet, "http://"+address+"/events", nil).WithContext(ctx)
-	stream := &streamRecorder{httptest.NewRecorder(), make(chan string, 4)}
+	stream := &streamRecorder{httptest.NewRecorder(), ctx, make(chan string, 16)}
 	go func() {
 		defer close(done)
 		server.ServeHTTP(stream, eventsReq)
@@ -157,13 +165,9 @@ func TestEventsSendsKeepAlivePing(t *testing.T) {
 	}()
 
 	for i, want := range []string{": connected\n\n", ": ping\n\n"} {
-		select {
-		case frame := <-stream.frames:
-			if frame != want {
-				t.Fatalf("frame %d = %q, want %q", i, frame, want)
-			}
-		case <-ctx.Done():
-			t.Fatalf("timed out waiting for frame %d (%q)", i, want)
+		frame := nextSSEFrame(t, ctx, stream.frames)
+		if frame != want {
+			t.Fatalf("frame %d = %q, want %q", i, frame, want)
 		}
 	}
 }
@@ -191,15 +195,18 @@ func TestSettingsRejectsForeignOrigin(t *testing.T) {
 func TestSettingsEventReachesConnectedOverlay(t *testing.T) {
 	server := handler(t.Context(), testDB(t))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
+	done := make(chan struct{})
 	request := httptest.NewRequest(http.MethodGet, "http://"+address+"/events", nil).WithContext(ctx)
-	stream := &streamRecorder{httptest.NewRecorder(), make(chan string, 2)}
-	go server.ServeHTTP(stream, request)
-	select {
-	case <-stream.frames:
-	case <-ctx.Done():
-		t.Fatal("overlay did not connect")
-	}
+	stream := &streamRecorder{httptest.NewRecorder(), ctx, make(chan string, 16)}
+	go func() {
+		defer close(done)
+		server.ServeHTTP(stream, request)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	_ = nextSSEFrame(t, ctx, stream.frames)
 	put := httptest.NewRequest(http.MethodPut, "http://"+address+"/settings", strings.NewReader(`{"fontSize":24}`))
 	put.Header.Set("Origin", "http://"+address)
 	response := httptest.NewRecorder()
@@ -207,13 +214,9 @@ func TestSettingsEventReachesConnectedOverlay(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("settings status = %d: %s", response.Code, response.Body.String())
 	}
-	select {
-	case frame := <-stream.frames:
-		if frame != "event: settings\ndata: {\"fontSize\":24}\n\n" {
-			t.Fatalf("settings frame = %q", frame)
-		}
-	case <-ctx.Done():
-		t.Fatal("overlay did not receive settings")
+	frame := nextSSEFrame(t, ctx, stream.frames)
+	if frame != "event: settings\ndata: {\"fontSize\":24}\n\n" {
+		t.Fatalf("settings frame = %q", frame)
 	}
 }
 
@@ -356,7 +359,14 @@ func TestMultipleOverlaysReceiveDemoDeleteAndClear(t *testing.T) {
 
 	var first chat.Message
 	for i := range streams {
-		frame := readSSEFrame(t, readers[i])
+		var frame string
+		for {
+			frame = readSSEFrame(t, readers[i])
+			if strings.HasPrefix(frame, "event: obs.status\n") {
+				continue
+			}
+			break
+		}
 		msg := decodeChatFrame(t, frame)
 		if i == 0 {
 			first = msg
@@ -890,6 +900,54 @@ func TestDonateHistoryRoutesHostAndOrigin(t *testing.T) {
 		{http.MethodPost, "http://" + address + "/donate/streams/start", `{"title":"IRL"}`, "http://" + address, http.StatusCreated},
 		{http.MethodPost, "http://" + address + "/donate/streams/end", `{}`, "http://evil.example", http.StatusForbidden},
 		{http.MethodPost, "http://" + address + "/donate/streams/end", `{}`, "http://" + address, http.StatusOK},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}
+
+func TestOBSRoutesHostAndOrigin(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "obs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	server := handler(ctx, db)
+
+	for _, tc := range []struct {
+		method, url, body, origin string
+		want                      int
+	}{
+		{http.MethodGet, "http://evil.example/obs/status", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://evil.example/obs/profiles", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/obs/status", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/obs/profiles", "", "", http.StatusOK},
+		{http.MethodPost, "http://" + address + "/obs/profiles", `{"name":"PC2","host":"127.0.0.1","port":4455}`, "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/profiles", `{"name":"PC2","host":"127.0.0.1","port":4455}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/profiles", `{"id":"pc2","name":"PC2","host":"127.0.0.1","port":4455}`, "http://" + address, http.StatusCreated},
+		{http.MethodPut, "http://" + address + "/obs/profiles/pc2", `{"name":"PC2B","host":"127.0.0.1","port":4455}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/obs/profiles/pc2", `{"name":"PC2B","host":"127.0.0.1","port":4455}`, "http://" + address, http.StatusOK},
+		{http.MethodDelete, "http://" + address + "/obs/profiles/pc2", "", "http://evil.example", http.StatusForbidden},
+		{http.MethodDelete, "http://" + address + "/obs/profiles/pc2", "", "http://" + address, http.StatusNoContent},
+		{http.MethodPost, "http://" + address + "/obs/connect", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/disconnect", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/disconnect", `{}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/obs/add-source", `{"preset":"chat"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/add-dock", `{"preset":"dashboard"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/add-dock", `{"preset":"dashboard","configDir":"` + strings.ReplaceAll(t.TempDir(), `\`, `\\`) + `"}`, "http://" + address, http.StatusOK},
+		{http.MethodPost, "http://" + address + "/obs/scene", `{"sceneName":"Main"}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/stop-stream", `{}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/source/visibility", `{"sourceName":"X","visible":true}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/obs/source/refresh", `{"sourceName":"X"}`, "http://evil.example", http.StatusForbidden},
 	} {
 		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
 		if tc.origin != "" {
