@@ -22,6 +22,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/counters"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/credits"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donatestats"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donations"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
@@ -135,6 +136,10 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	if err != nil {
 		panic(err)
 	}
+	creditsHTML, err := fs.ReadFile(files, "credits.html")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	bus := new(events.Bus)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -245,6 +250,12 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		RaidHTML:         raidHTML,
 		OBS:              obsSvc,
 		Chat:             botSvc,
+		BroadcasterLogin: botSvc.BroadcasterLogin,
+	})
+	credits.Register(ctx, mux, db, bus, credits.Options{
+		DataDir:          dbDataDir(db),
+		OverlayHTML:      creditsHTML,
+		Bots:             chatSvc.Bots(),
 		BroadcasterLogin: botSvc.BroadcasterLogin,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
