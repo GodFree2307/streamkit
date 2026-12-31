@@ -324,13 +324,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrWidgetNotFound):
+	case errors.Is(err, ErrWidgetNotFound), errors.Is(err, ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, ErrWidgetExists):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, ErrCannotDeleteDefault):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, ErrInvalidWidget), errors.Is(err, ErrInvalidAnnouncements):
+	case errors.Is(err, ErrInvalidWidget), errors.Is(err, ErrInvalidAnnouncements), errors.Is(err, ErrInvalidInput):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
 		http.Error(w, "storage error", http.StatusInternalServerError)
@@ -362,6 +362,19 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /donate/stats/announcements/test", s.handleTestFlash)
 	mux.HandleFunc("GET /donate/stats/summary", s.handleGetSummary)
 	mux.HandleFunc("POST /donate/stats/summary/send", s.handleSendSummary)
+
+	mux.HandleFunc("GET /donate/history", s.handleGetHistory)
+	mux.HandleFunc("POST /donate/manual", s.handleManualDonation)
+	mux.HandleFunc("PATCH /donate/{id}", s.handlePatchDonation)
+	mux.HandleFunc("GET /donate/aliases", s.handleListAliases)
+	mux.HandleFunc("POST /donate/aliases", s.handleUpsertAliases)
+	mux.HandleFunc("DELETE /donate/aliases/{alias}", s.handleDeleteAlias)
+	mux.HandleFunc("GET /donate/flags", s.handleListFlags)
+	mux.HandleFunc("POST /donate/flags", s.handleSetFlag)
+	mux.HandleFunc("GET /donate/streams", s.handleListStreams)
+	mux.HandleFunc("POST /donate/streams/start", s.handleStartStream)
+	mux.HandleFunc("POST /donate/streams/end", s.handleEndStream)
+	mux.HandleFunc("GET /donate/export.csv", s.handleExportCSV)
 }
 
 func (s *Service) handleOverlay(w http.ResponseWriter, r *http.Request) {

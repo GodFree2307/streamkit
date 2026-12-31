@@ -535,6 +535,60 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   white-space: pre-wrap;
   word-break: break-word;
 }
+#panel-donatehistory .field > input,
+#panel-donatehistory .field > select,
+#panel-donatehistory .field > textarea { flex: 0 0 auto; }
+.dh-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.dh-kpi-card {
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dh-kpi-value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #abf2d0;
+  font-variant-numeric: tabular-nums;
+}
+.dh-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.dh-breakdown-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dh-breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+.dh-item {
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dh-item.is-excluded { opacity: .62; }
 </style>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Навигация">
@@ -551,6 +605,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-alerts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-alerts">Оповещения</button>
       <button id="tab-goal" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-goal">Сбор средств</button>
       <button id="tab-donatestats" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatestats">Топы и итоги</button>
+      <button id="tab-donatehistory" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatehistory">История донатов</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -2096,6 +2151,190 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       </details>
     </section>
   </div>
+  <div id="panel-donatehistory" role="tabpanel" aria-labelledby="tab-donatehistory" hidden>
+    <section aria-labelledby="dh-summary-title">
+      <h2 id="dh-summary-title">Сводка, стримы и экспорт CSV</h2>
+      <p>Локальный учёт всех реальных донатов (тестовые события сюда не попадают). В CSV автоматически экранируются формулы (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>).</p>
+      <form id="dh-filters">
+        <div class="field-grid">
+          <label class="field" for="dh-window">
+            Период
+            <select id="dh-window">
+              <option value="all">Всё время</option>
+              <option value="stream">Текущий стрим</option>
+              <option value="today">Сегодня</option>
+              <option value="week">Эта неделя</option>
+              <option value="month">Этот месяц</option>
+              <option value="last_7d">Последние 7 дней</option>
+              <option value="last_30d">Последние 30 дней</option>
+            </select>
+          </label>
+          <label class="field" for="dh-provider">
+            Провайдер
+            <select id="dh-provider">
+              <option value="">Все провайдеры</option>
+              <option value="donationalerts">DonationAlerts</option>
+              <option value="donatepay_ru">DonatePay.ru</option>
+              <option value="donatepay_eu">DonatePay.eu</option>
+              <option value="donatex">DonateX</option>
+              <option value="fetta">Fetta</option>
+              <option value="manual">Вручную</option>
+            </select>
+          </label>
+          <label class="field" for="dh-currency">
+            Валюта сводки
+            <select id="dh-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+          <label class="field" for="dh-q">
+            Поиск по нику или сообщению
+            <input id="dh-q" type="search" placeholder="Например, Алиса или спасибо">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="dh-include-excluded" type="checkbox" checked>Показать исключённые</label>
+          <label class="checkbox-row"><input id="dh-include-gifts" type="checkbox" checked>Учитывать подарки</label>
+        </div>
+        <div class="row">
+          <button type="submit">Применить</button>
+          <button id="dh-refresh" class="button-secondary" type="button">Обновить</button>
+          <button id="dh-export" class="button-secondary" type="button">Скачать CSV</button>
+        </div>
+      </form>
+      <div class="dh-kpi-grid">
+        <div class="dh-kpi-card">
+          <span class="meta" style="margin:0;">Сумма</span>
+          <span id="dh-kpi-total" class="dh-kpi-value">0 ₽</span>
+        </div>
+        <div class="dh-kpi-card">
+          <span class="meta" style="margin:0;">Донатов</span>
+          <span id="dh-kpi-count" class="dh-kpi-value">0</span>
+        </div>
+        <div class="dh-kpi-card">
+          <span class="meta" style="margin:0;">Средний чек</span>
+          <span id="dh-kpi-avg" class="dh-kpi-value">0 ₽</span>
+        </div>
+        <div class="dh-kpi-card">
+          <span class="meta" style="margin:0;">Крупнейший</span>
+          <span id="dh-kpi-largest" class="dh-kpi-value">0 ₽</span>
+          <span id="dh-kpi-largest-sub" class="meta" style="margin:0;">уникальных: 0</span>
+        </div>
+      </div>
+      <div class="dh-breakdowns">
+        <div class="alerts-rule-card">
+          <strong>По провайдерам</strong>
+          <ul id="dh-by-provider" class="dh-breakdown-list"></ul>
+        </div>
+        <div class="alerts-rule-card">
+          <strong>По дням</strong>
+          <ul id="dh-by-day" class="dh-breakdown-list"></ul>
+        </div>
+      </div>
+      <div class="alerts-rule-card section-spacer">
+        <strong>Ручные маркеры стрима (для эфиров вне Twitch)</strong>
+        <p id="dh-stream-status" class="meta" style="margin:0;">Ручной стрим не запущен.</p>
+        <div class="row">
+          <input id="dh-stream-title" type="text" maxlength="120" placeholder="Название эфира (необязательно)" aria-label="Название ручного стрима">
+          <button id="dh-stream-start" class="button-secondary" type="button">Начать стрим</button>
+          <button id="dh-stream-end" class="button-secondary" type="button" disabled>Завершить стрим</button>
+        </div>
+        <ul id="dh-streams-list" class="dh-breakdown-list"></ul>
+      </div>
+    </section>
+    <section aria-labelledby="dh-manual-title">
+      <h2 id="dh-manual-title">Добавить донат вручную</h2>
+      <p>Для прямых переводов или наличных — сразу учитывается в истории, топах, сборе и CSV-экспорте (без ложных алертов).</p>
+      <form id="dh-manual-form">
+        <div class="field-grid">
+          <label class="field" for="dh-manual-donor">
+            Ник донатера
+            <input id="dh-manual-donor" type="text" maxlength="120" placeholder="Аноним">
+          </label>
+          <label class="field" for="dh-manual-amount">
+            Сумма
+            <input id="dh-manual-amount" type="number" min="0.01" step="any" required placeholder="500">
+          </label>
+          <label class="field" for="dh-manual-currency">
+            Валюта
+            <select id="dh-manual-currency">
+              <option value="RUB">RUB</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="KZT">KZT</option>
+              <option value="UAH">UAH</option>
+              <option value="BYN">BYN</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" for="dh-manual-message">
+          Сообщение / комментарий
+          <input id="dh-manual-message" type="text" maxlength="1000" placeholder="Прямой перевод на карту">
+        </label>
+        <label class="field advanced-only" for="dh-manual-date">
+          Дата ISO (RFC3339, необязательно)
+          <input id="dh-manual-date" type="text" maxlength="40" placeholder="2026-12-31T12:00:00Z">
+        </label>
+        <div class="row section-spacer">
+          <button type="submit">Добавить запись</button>
+        </div>
+      </form>
+      <p id="dh-manual-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="dh-list-title">
+      <h2 id="dh-list-title">История донатов</h2>
+      <p id="dh-status" class="status" role="status"></p>
+      <p id="dh-list-meta" class="meta"></p>
+      <ul id="dh-list" class="alerts-rule-list" aria-live="polite"></ul>
+      <div class="history-actions">
+        <button id="dh-more" class="button-secondary" type="button" hidden>Загрузить ещё</button>
+      </div>
+    </section>
+    <section aria-labelledby="dh-curation-title">
+      <h2 id="dh-curation-title">Склейка ников и скрытые донатеры</h2>
+      <form id="dh-alias-form">
+        <div class="field-grid">
+          <label class="field" for="dh-alias-input">
+            Дублирующие ники (через запятую)
+            <input id="dh-alias-input" type="text" required placeholder="AlicePay, AliceAlt">
+          </label>
+          <label class="field" for="dh-alias-canon">
+            Основной ник
+            <input id="dh-alias-canon" type="text" maxlength="120" required placeholder="AliceMain">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit" class="button-secondary">Объединить ники</button>
+        </div>
+      </form>
+      <p id="dh-alias-status" class="status" role="status"></p>
+      <ul id="dh-alias-list" class="alerts-rule-list" aria-label="Склеенные ники"></ul>
+      <form id="dh-flag-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="dh-flag-donor">
+            Скрыть донатера из топов
+            <input id="dh-flag-donor" type="text" maxlength="120" required placeholder="Ник донатера">
+          </label>
+          <label class="field" for="dh-flag-note">
+            Заметка (необязательно)
+            <input id="dh-flag-note" type="text" maxlength="200" placeholder="По просьбе зрителя">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit" class="button-secondary">Скрыть из топа</button>
+        </div>
+      </form>
+      <p id="dh-flag-status" class="status" role="status"></p>
+      <ul id="dh-flag-list" class="alerts-rule-list" aria-label="Скрытые донатеры"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -2282,5 +2521,6 @@ for (const tab of tabs) {
 <script src="/alerts.js"></script>
 <script src="/goal.js"></script>
 <script src="/donate-stats.js"></script>
+<script src="/donate-history.js"></script>
 <script src="/onboarding.js"></script>
 </html>

@@ -122,6 +122,14 @@
       themeSelect.value = currentTheme
     }
     syncSourceVisibility()
+    const frame = document.querySelector('.goal-preview-frame')
+    if (frame && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ type: 'osd.sse', topic: 'goal.updated', data: JSON.stringify(state) }, location.origin)
+      } catch {
+        // Ignore detached frames.
+      }
+    }
   }
 
   function renderThemes(themes) {

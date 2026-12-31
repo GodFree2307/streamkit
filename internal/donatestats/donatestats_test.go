@@ -127,13 +127,11 @@ func TestAliasMergeHiddenAndAnonymousFiltering(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 
-	// Create optional 2.5 curation tables to verify SQLite integration seamlessly.
+	// Seed curation tables created by migration v11.
 	if _, err := db.Exec(`
-		CREATE TABLE donor_aliases (alias_name TEXT PRIMARY KEY, canonical_name TEXT NOT NULL);
-		CREATE TABLE donor_flags (donor_name TEXT PRIMARY KEY, hidden INTEGER NOT NULL DEFAULT 0);
-		INSERT INTO donor_aliases (alias_name, canonical_name) VALUES ('alicesecond', 'AliceMain');
-		INSERT INTO donor_aliases (alias_name, canonical_name) VALUES ('alicetwitch', 'AliceSecond');
-		INSERT INTO donor_flags (donor_name, hidden) VALUES ('secretwhale', 1);
+		INSERT INTO donor_aliases (alias_name, canonical_name, created_at) VALUES ('alicesecond', 'AliceMain', '2026-12-31T09:00:00Z');
+		INSERT INTO donor_aliases (alias_name, canonical_name, created_at) VALUES ('alicetwitch', 'AliceSecond', '2026-12-31T09:00:00Z');
+		INSERT INTO donor_flags (donor_name, hidden, note, updated_at) VALUES ('secretwhale', 1, '', '2026-12-31T09:00:00Z');
 	`); err != nil {
 		t.Fatal(err)
 	}

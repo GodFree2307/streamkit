@@ -228,7 +228,7 @@ func (s *Service) busLoop(ctx context.Context, ch <-chan events.Event, unsub fun
 					continue
 				}
 				_ = s.RefreshLedger(ctx)
-			case "donations.status":
+			case "donations.status", "donatestats.updated":
 				_ = s.RefreshLedger(ctx)
 			}
 		}
