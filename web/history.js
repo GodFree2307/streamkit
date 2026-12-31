@@ -3,9 +3,6 @@
   const validBotLogin = /^[a-z0-9_-]{1,40}$/
   const maxCustomBots = 200
 
-  const tabOverview = document.querySelector('#tab-overview')
-  const tabHistory = document.querySelector('#tab-history')
-  const panelOverview = document.querySelector('#panel-overview')
   const panelHistory = document.querySelector('#panel-history')
 
   const botsForm = document.querySelector('#bots-form')
@@ -44,19 +41,11 @@
   let clearConfirmTimer = null
   let clearConfirmArmed = false
 
-  function selectTab(target) {
-    const showHistory = target === 'history'
-    tabOverview.setAttribute('aria-selected', String(!showHistory))
-    tabHistory.setAttribute('aria-selected', String(showHistory))
-    panelOverview.hidden = showHistory
-    panelHistory.hidden = !showHistory
-    if (showHistory) {
+  window.addEventListener('osd:tab-change', event => {
+    if (event.detail && event.detail.panelId === 'panel-history') {
       loadHistory(false)
     }
-  }
-
-  tabOverview.addEventListener('click', () => selectTab('overview'))
-  tabHistory.addEventListener('click', () => selectTab('history'))
+  })
 
   function normalizeBotLogin(raw) {
     const login = String(raw || '').trim().replace(/^@+/, '').toLowerCase()
