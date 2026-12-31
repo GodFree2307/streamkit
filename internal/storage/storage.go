@@ -409,6 +409,14 @@ var baseMigrations = []Migration{
 			updated_at  TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 16,
+		SQL: `CREATE TABLE IF NOT EXISTS polls_settings (
+			id          INTEGER PRIMARY KEY CHECK (id = 1),
+			config_json TEXT NOT NULL,
+			updated_at  TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

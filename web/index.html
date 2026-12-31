@@ -600,7 +600,9 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 #panel-overlays .field > input,
 #panel-overlays .field > select,
 #panel-credits .field > input,
-#panel-credits .field > select { flex: 0 0 auto; }
+#panel-credits .field > select,
+#panel-polls .field > input,
+#panel-polls .field > select { flex: 0 0 auto; }
 .counter-preview-frame {
   width: 100%;
   height: 140px;
@@ -618,6 +620,13 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 .credits-preview-frame {
   width: 100%;
   height: 260px;
+  border: 1px dashed rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: transparent;
+}
+.polls-preview-frame {
+  width: 100%;
+  height: 300px;
   border: 1px dashed rgba(255, 255, 255, .18);
   border-radius: 12px;
   background: transparent;
@@ -649,6 +658,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-counters" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-counters">Счётчики и таймеры</button>
       <button id="tab-overlays" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-overlays">Спец-оверлеи</button>
       <button id="tab-credits" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-credits">Титры и итоги</button>
+      <button id="tab-polls" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-polls">Опросы и ставки</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -3111,6 +3121,138 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <ul id="cr-media-list" class="alerts-rule-list"></ul>
     </section>
   </div>
+  <div id="panel-polls" role="tabpanel" aria-labelledby="tab-polls" hidden>
+    <section aria-labelledby="pl-twitch-heading">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="pl-twitch-heading" style="margin:0;">Опросы и предсказания Twitch</h2>
+        <span class="don-badge">1920×1080</span>
+      </div>
+      <p id="pl-twitch-summary" class="status" role="status">Загружаем статус опросов и ставок…</p>
+      <p id="pl-twitch-scopes" class="don-scopes-line"></p>
+      <form id="pl-twitch-upgrade-form" method="post" action="/twitch/upgrade" hidden>
+        <input id="pl-twitch-upgrade-scope" type="hidden" name="scope" value="">
+        <button type="submit">Выдать права для опросов и ставок</button>
+      </form>
+      <iframe id="pl-preview-frame" class="polls-preview-frame section-spacer" src="/overlay/polls?preview=1" title="Предпросмотр опросов и ставок"></iframe>
+      <div class="row section-spacer">
+        <button id="pl-add-obs" class="chip-btn" type="button">+ Добавить в OBS (1920×1080)</button>
+        <button id="pl-copy-url" class="chip-btn" type="button">Копировать ссылку</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="pl-sim-heading">
+      <h2 id="pl-sim-heading">Симулятор событий</h2>
+      <p class="hint">Проверьте анимацию процентов, коэффициенты, блокировку ставок, подсветку победителя и автоскрытие без живого эфира.</p>
+      <div class="field-grid">
+        <label class="field" for="pl-sim-title">
+          Заголовок (необязательно)
+          <input id="pl-sim-title" type="text" maxlength="160" placeholder="Во что играем дальше?">
+        </label>
+        <label class="field" for="pl-sim-choices">
+          Варианты (через запятую или с новой строки)
+          <input id="pl-sim-choices" type="text" placeholder="Хоррор, Шутер, Общение">
+        </label>
+      </div>
+      <div class="row section-spacer">
+        <button id="pl-sim-poll-begin" class="button-primary" type="button">Старт опроса</button>
+        <button id="pl-sim-poll-progress" class="chip-btn" type="button">+ Голоса</button>
+        <button id="pl-sim-poll-end" class="chip-btn" type="button">Завершить опрос</button>
+        <button id="pl-sim-pred-begin" class="button-secondary" type="button">Старт ставки</button>
+        <button id="pl-sim-pred-progress" class="chip-btn" type="button">+ Баллы</button>
+        <button id="pl-sim-pred-lock" class="chip-btn" type="button">Закрыть ставки</button>
+        <button id="pl-sim-pred-end" class="chip-btn" type="button">Завершить ставку</button>
+        <button id="pl-sim-clear" class="button-danger" type="button">Очистить</button>
+      </div>
+      <p id="pl-sim-status" class="status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="pl-settings-heading">
+      <h2 id="pl-settings-heading">Внешний вид и поведение</h2>
+      <form id="pl-form">
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="pl-enabled" type="checkbox" checked>Включить оверлей</label>
+          <label class="checkbox-row"><input id="pl-show-polls" type="checkbox" checked>Опросы</label>
+          <label class="checkbox-row"><input id="pl-show-preds" type="checkbox" checked>Предсказания (ставки)</label>
+          <label class="checkbox-row"><input id="pl-show-counts" type="checkbox" checked>Числа голосов/баллов</label>
+          <label class="checkbox-row"><input id="pl-show-percent" type="checkbox" checked>Проценты</label>
+          <label class="checkbox-row"><input id="pl-show-timer" type="checkbox" checked>Таймер</label>
+          <label class="checkbox-row advanced-only"><input id="pl-show-predictors" type="checkbox" checked>Топ-предикторы</label>
+        </div>
+        <div class="field-grid section-spacer">
+          <label class="field" for="pl-theme">
+            Тема оформления
+            <select id="pl-theme">
+              <option value="classic">Классическая</option>
+              <option value="compact">Компактная</option>
+              <option value="neon">Неон</option>
+              <option value="glass">Стекло</option>
+            </select>
+          </label>
+          <label class="field" for="pl-position">
+            Позиция на экране
+            <select id="pl-position">
+              <option value="top-right">Сверху справа</option>
+              <option value="top-left">Сверху слева</option>
+              <option value="bottom-right">Снизу справа</option>
+              <option value="bottom-left">Снизу слева</option>
+              <option value="center">По центру</option>
+            </select>
+          </label>
+          <label class="field" for="pl-auto-hide">
+            Автоскрытие после завершения (сек., 0 = не скрывать)
+            <input id="pl-auto-hide" type="number" min="0" max="120" value="12">
+          </label>
+          <label class="field advanced-only" for="pl-width">
+            Ширина карточки (пикс.)
+            <input id="pl-width" type="number" min="260" max="960" value="440">
+          </label>
+          <label class="field" for="pl-accent">
+            Акцентный цвет
+            <input id="pl-accent" type="color" value="#abf2d0">
+          </label>
+          <label class="field" for="pl-text-color">
+            Цвет текста
+            <input id="pl-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="field" for="pl-bg-color">
+            Цвет фона
+            <input id="pl-bg-color" type="color" value="#14131a">
+          </label>
+          <label class="checkbox-row advanced-only"><input id="pl-bg-transparent" type="checkbox">Прозрачный фон карточки</label>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit" class="button-primary">Сохранить настройки</button>
+        </div>
+      </form>
+      <p id="pl-status" class="status" role="status"></p>
+    </section>
+
+    <section class="advanced-only" aria-labelledby="pl-themes-heading">
+      <h2 id="pl-themes-heading">Пользовательские темы (ZIP)</h2>
+      <p class="hint">Загрузите ZIP-архив с <code>index.html</code> (данные приходят через <code>postMessage</code> с типом <code>osd.polls.state</code>).</p>
+      <form id="pl-theme-form">
+        <div class="field-grid">
+          <label class="field" for="pl-theme-file">
+            ZIP-архив темы
+            <input id="pl-theme-file" type="file" accept=".zip">
+          </label>
+          <label class="field" for="pl-theme-slug">
+            Slug (латиница, необязательно)
+            <input id="pl-theme-slug" type="text" maxlength="40" placeholder="neon-poll">
+          </label>
+          <label class="field" for="pl-theme-name">
+            Название
+            <input id="pl-theme-name" type="text" maxlength="60" placeholder="Моя тема">
+          </label>
+        </div>
+        <div class="row section-spacer">
+          <button type="submit" class="button-secondary">Загрузить тему</button>
+        </div>
+      </form>
+      <p id="pl-theme-status" class="status" role="status"></p>
+      <ul id="pl-theme-list" class="alerts-rule-list"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -3249,7 +3391,8 @@ const osdSSETopics = [
   'donatestats.updated', 'donatestats.flash', 'obs.status',
   'counter.updated', 'counter.deleted', 'counter.zero',
   'overlay.endstream', 'overlay.raid',
-  'credits.play', 'credits.stop', 'credits.settings'
+  'credits.play', 'credits.stop', 'credits.settings',
+  'polls.state'
 ]
 function dispatchOSDTopic(topic, data) {
   if (topic === 'chat.status') {
@@ -3305,5 +3448,6 @@ for (const tab of tabs) {
 <script src="/counters.js"></script>
 <script src="/overlays.js"></script>
 <script src="/credits.js"></script>
+<script src="/polls.js"></script>
 <script src="/onboarding.js"></script>
 </html>

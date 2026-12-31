@@ -484,3 +484,52 @@ func TestUpgradeAcceptsScopeBundleAndRejectsUnknownTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestProgressiveScopeUpgradeAddsPollsAndPredictionsScopes(t *testing.T) {
+	a, q := begin(t)
+	upgraded := false
+	a.client.Transport = transport(func(r *http.Request) *http.Response {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			if upgraded {
+				return response(200, `{"access_token":"tok-polls","refresh_token":"ref-polls","expires_in":3600}`)
+			}
+			return response(200, `{"access_token":"tok-read","refresh_token":"ref-read","expires_in":3600}`)
+		case "/oauth2/validate":
+			if r.Header.Get("Authorization") == "OAuth tok-polls" {
+				return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat","channel:read:polls","channel:read:predictions"]}`)
+			}
+			return response(200, `{"client_id":"testclient123","user_id":"424242","login":"tester","scopes":["user:read:chat"]}`)
+		}
+		t.Fatalf("unexpected endpoint: %s", r.URL.Path)
+		return nil
+	})
+	a.callback(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, Callback+"?code=init&state="+q.Get("state"), nil))
+
+	bundle := ScopeReadPolls + " " + ScopeReadPredictions
+	req := httptest.NewRequest(http.MethodPost, "/twitch/upgrade", strings.NewReader(url.Values{"scope": {bundle}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	a.upgrade(w, req)
+	u, err := url.Parse(w.Header().Get("Location"))
+	if err != nil {
+		t.Fatalf("parse redirect: %v", err)
+	}
+	gotScopes := strings.Fields(u.Query().Get("scope"))
+	for _, want := range []string{ScopeReadChat, ScopeReadPolls, ScopeReadPredictions} {
+		if !slices.Contains(gotScopes, want) {
+			t.Fatalf("upgrade scope URL %q missing %s", u.Query().Get("scope"), want)
+		}
+	}
+	if !slices.Equal(a.config.Scopes, []string{ScopeReadChat}) {
+		t.Fatalf("config.Scopes mutated to %v", a.config.Scopes)
+	}
+
+	upgraded = true
+	a.callback(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, Callback+"?code=polls&state="+u.Query().Get("state"), nil))
+	for _, want := range []string{ScopeReadChat, ScopeReadPolls, ScopeReadPredictions} {
+		if !a.HasScope(want) {
+			t.Fatalf("missing scope %s after polls upgrade; got %v", want, a.Session().Scopes)
+		}
+	}
+}
