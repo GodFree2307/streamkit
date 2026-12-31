@@ -105,6 +105,45 @@ var baseMigrations = []Migration{
 			updated_at       TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 6,
+		SQL: `CREATE TABLE IF NOT EXISTS tts_settings (
+			id                 INTEGER PRIMARY KEY CHECK (id = 1),
+			enabled            INTEGER NOT NULL DEFAULT 1,
+			paused             INTEGER NOT NULL DEFAULT 0,
+			engine             TEXT NOT NULL DEFAULT 'piper',
+			trigger_mode       TEXT NOT NULL DEFAULT 'prefix',
+			trigger_prefix     TEXT NOT NULL DEFAULT '!tts',
+			reward_title       TEXT NOT NULL DEFAULT '',
+			reward_id          TEXT NOT NULL DEFAULT '',
+			allowed_roles_json TEXT NOT NULL DEFAULT '["everyone"]',
+			min_length         INTEGER NOT NULL DEFAULT 2,
+			max_length         INTEGER NOT NULL DEFAULT 240,
+			strip_emotes       INTEGER NOT NULL DEFAULT 1,
+			url_mode           TEXT NOT NULL DEFAULT 'replace',
+			url_replacement    TEXT NOT NULL DEFAULT 'ссылка',
+			cooldown_global    INTEGER NOT NULL DEFAULT 3,
+			cooldown_user      INTEGER NOT NULL DEFAULT 15,
+			volume             REAL NOT NULL DEFAULT 0.85,
+			speech_rate        REAL NOT NULL DEFAULT 1.0,
+			read_author        INTEGER NOT NULL DEFAULT 0,
+			allow_demo         INTEGER NOT NULL DEFAULT 1,
+			piper_voice        TEXT NOT NULL DEFAULT 'ru_RU-irina-medium',
+			piper_bin_path     TEXT NOT NULL DEFAULT '',
+			vosk_model_path    TEXT NOT NULL DEFAULT '',
+			vosk_bin_path      TEXT NOT NULL DEFAULT '',
+			yandex_voice       TEXT NOT NULL DEFAULT 'alena',
+			yandex_folder_id   TEXT NOT NULL DEFAULT '',
+			yandex_key_sealed  TEXT NOT NULL DEFAULT '',
+			updated_at         TEXT NOT NULL DEFAULT ''
+		);
+
+		CREATE TABLE IF NOT EXISTS tts_bans (
+			login      TEXT PRIMARY KEY,
+			reason     TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

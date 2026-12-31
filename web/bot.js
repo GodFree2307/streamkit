@@ -458,7 +458,7 @@
   function resetTimerForm() {
     editingTimerId = ''
     timerName.value = ''
-    timerInterval.value = '900'
+    timerInterval.value = '15'
     timerLines.value = '5'
     timerLive.checked = true
     timerEnabled.checked = true
@@ -470,7 +470,7 @@
   function startEditTimer(t) {
     editingTimerId = t.id
     timerName.value = t.name || ''
-    timerInterval.value = String(t.intervalSeconds ?? 900)
+    timerInterval.value = String(Math.max(1, Math.round((Number(t.intervalSeconds) || 900) / 60)))
     timerLines.value = String(t.minChatLines ?? 5)
     timerLive.checked = Boolean(t.onlyWhenLive)
     timerEnabled.checked = Boolean(t.enabled)
@@ -599,10 +599,11 @@
     event.preventDefault()
     timerSubmit.disabled = true
     timerStatus.textContent = ''
+    const minutes = Number.parseInt(timerInterval.value, 10) || 0
     const payload = {
       name: timerName.value.trim(),
       message: timerMessage.value.trim(),
-      intervalSeconds: Number.parseInt(timerInterval.value, 10) || 0,
+      intervalSeconds: minutes * 60,
       minChatLines: Number.parseInt(timerLines.value, 10) || 0,
       onlyWhenLive: timerLive.checked,
       enabled: timerEnabled.checked
@@ -617,7 +618,7 @@
         body: JSON.stringify(payload)
       })
       if (!response.ok) {
-        timerStatus.textContent = 'Проверьте поля таймера (интервал от 60 до 86400 с).'
+        timerStatus.textContent = 'Проверьте поля таймера (интервал от 1 до 1440 мин).'
         return
       }
       const saved = await response.json()
@@ -722,6 +723,45 @@
     loadCommands(true)
     loadTimers(true)
     loadReplies(true)
+  }
+
+  // Clickable variable chips insert placeholders at the cursor in command response textarea.
+  for (const btn of document.querySelectorAll('.var-chip')) {
+    btn.addEventListener('click', () => {
+      const token = btn.dataset.var || ''
+      if (!token) return
+      const start = cmdResponse.selectionStart ?? cmdResponse.value.length
+      const end = cmdResponse.selectionEnd ?? start
+      cmdResponse.value = cmdResponse.value.slice(0, start) + token + cmdResponse.value.slice(end)
+      cmdResponse.focus()
+      cmdResponse.setSelectionRange(start + token.length, start + token.length)
+    })
+  }
+
+  // One-click starter command presets prefill the command form cleanly.
+  const cmdPresets = {
+    discord: { trigger: '!discord', group: 'links', response: 'Привет, {user}! Наш Discord: https://discord.gg/...' },
+    tg: { trigger: '!tg', group: 'links', response: 'Наш Telegram-канал: https://t.me/...' },
+    uptime: { trigger: '!uptime', group: 'info', response: 'Стрим идёт: {uptime}. Сейчас смотрят: {viewers}.' }
+  }
+  for (const btn of document.querySelectorAll('[data-cmd-preset]')) {
+    btn.addEventListener('click', () => {
+      const p = cmdPresets[btn.dataset.cmdPreset]
+      if (!p) return
+      resetCmdForm()
+      cmdTrigger.value = p.trigger
+      cmdGroupInput.value = p.group
+      cmdResponse.value = p.response
+      cmdStatus.textContent = `Шаблон ${p.trigger} подставлен — проверьте текст и нажмите «Добавить команду».`
+      cmdResponse.focus()
+    })
+  }
+
+  // Quick minute presets for timers.
+  for (const btn of document.querySelectorAll('[data-timer-preset]')) {
+    btn.addEventListener('click', () => {
+      timerInterval.value = btn.dataset.timerPreset
+    })
   }
 
   window.addEventListener('osd:tab-change', event => {

@@ -2,7 +2,9 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open Stream Dashboard — чат для OBS</title>
+<title>Open Stream Dashboard — панель стримера</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <style>
 :root {
   color-scheme: dark;
@@ -12,12 +14,117 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 880px; margin: auto; padding: clamp(24px, 7vw, 80px) 24px; }
-header { margin-bottom: 36px; }
-.wordmark { color: #abf2d0; font-weight: 700; }
-h1 { margin: 8px 0 0; font-size: clamp(2.5rem, 8vw, 4rem); line-height: 1.1; letter-spacing: -.06em; }
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1180px;
+  margin: auto;
+  padding: clamp(16px, 3vw, 32px) 20px 64px;
+  align-items: start;
+}
+.sidebar {
+  position: sticky;
+  top: 20px;
+  padding: 18px 14px;
+  background: #191820;
+  border: 1px solid #30303a;
+  border-radius: 16px;
+}
+.sidebar-head { margin-bottom: 16px; padding: 0 6px; }
+.sidebar-head h1 { margin: 4px 0 0; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.03em; }
+.sidebar .tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.sidebar .tab {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #30303a;
+}
+.sidebar-footer button {
+  min-height: 38px;
+  font-size: .875rem;
+}
+main { min-width: 0; }
+.content-header { margin-bottom: 14px; }
+body:not(.is-advanced) .advanced-only { display: none !important; }
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #192b24;
+  border: 1px solid #2e6b54;
+  border-radius: 14px;
+}
+.wizard-card {
+  margin-bottom: 16px;
+  padding: clamp(16px, 3vw, 22px);
+  background: #172026;
+  border: 1px solid #34525f;
+  border-radius: 16px;
+}
+.wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.wizard-step {
+  padding: 12px;
+  background: #101014;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wizard-step strong { color: #abf2d0; }
+.chip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+  align-items: center;
+}
+.chip-btn {
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: .8125rem;
+  font-weight: 600;
+  background: #24222c;
+  color: #e4e0ec;
+  border: 1px solid #44414e;
+}
+.chip-btn:hover { background: #343140; }
+@media (max-width: 860px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+  .sidebar .tabs { flex-direction: row; flex-wrap: wrap; }
+  .sidebar .tab { width: auto; }
+}
+header { margin-bottom: 18px; }
+.wordmark { color: #abf2d0; font-weight: 700; font-size: .875rem; }
+h1 { margin: 8px 0 0; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.04em; }
 h2 { margin: 0 0 12px; font-size: 1.125rem; }
 section { margin-top: 16px; padding: clamp(16px, 4vw, 24px); background: #191820; border: 1px solid #30303a; border-radius: 16px; }
+section:first-child { margin-top: 0; }
 a { color: #abf2d0; }
 summary { cursor: pointer; }
 li { margin: 8px 0; }
@@ -268,44 +375,111 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   flex-direction: column;
   gap: 8px;
 }
+.tts-warning {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #7d5b28;
+  border-radius: 10px;
+  background: #2b2113;
+  color: #ffe2ad;
+  font-size: .875rem;
+}
+.tts-license-note { margin: 2px 0 8px; color: #ffb3c4; }
+.tts-engine-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  background: #14131a;
+}
+.tts-range { flex: 1 1 200px; min-height: 36px; padding: 0; border: none; accent-color: #abf2d0; }
+.tts-range-value { min-width: 56px; font-variant-numeric: tabular-nums; color: #abf2d0; font-weight: 600; }
 </style>
-<main>
-  <header>
-    <span class="wordmark">Open Stream Dashboard</span>
-    <h1>Чат для OBS</h1>
-  </header>
-  <div class="tabs" role="tablist" aria-label="Разделы панели">
-    <button id="tab-overview" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Оверлей и настройки</button>
-    <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
-    <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
-  </div>
-  <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-    <section aria-labelledby="twitch-title">
-      <h2 id="twitch-title">Twitch</h2>
-      <p>Вход подключает живой чат вашего канала к оверлею. Для проверки без эфира используйте тестовое сообщение ниже.</p>
-      <form id="twitch-login" method="post" action="/twitch/login" hidden>
-        <details id="help">
-          <summary>Первый вход · где взять Client ID?</summary>
-          <ol>
-            <li>Откройте <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоль Twitch</a> и войдите как стример. Если потребуется, включите двухфакторную аутентификацию.</li>
-            <li>Нажмите <b>Register Your Application</b>. Придумайте уникальное имя, например Open Stream Dashboard и ваш ник.</li>
-            <li>В <b>OAuth Redirect URLs</b> вставьте <code>http://localhost:8787/twitch/callback</code> и нажмите <b>Add</b>.</li>
-            <li>Выберите категорию <b>Application Integration</b> и тип <b>Public</b>. Нажмите <b>Create</b>, затем <b>Manage</b>.</li>
-            <li>Скопируйте <b>Client ID</b> в поле ниже. Секрет и пароль сюда вводить нельзя.</li>
-          </ol>
-        </details>
-        <label for="client-id">Client ID приложения Twitch</label>
-        <div class="row">
-          <input id="client-id" name="clientId" required pattern="[a-zA-Z0-9]{10,64}" maxlength="64" autocomplete="off" spellcheck="false">
-          <button type="submit">Войти через Twitch</button>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Навигация">
+    <div class="sidebar-head">
+      <span class="wordmark">Open Stream Dashboard</span>
+      <h1>Панель стримера</h1>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Разделы панели">
+      <button id="tab-overview" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Главная и чат</button>
+      <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
+      <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
+      <button id="tab-tts" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tts">Озвучка (TTS)</button>
+      <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
+    </div>
+    <div class="sidebar-footer">
+      <button id="sidebar-wizard-btn" class="button-secondary" type="button">Мастер настройки</button>
+      <button id="sidebar-mode-toggle" class="button-secondary" type="button">Режим: Простой</button>
+    </div>
+  </aside>
+  <main>
+    <div id="update-banner" class="update-banner" role="status" hidden>
+      <span id="update-banner-text">Доступна новая версия</span>
+      <a id="update-banner-link" href="https://github.com/GodFree2307/streamkit/releases" target="_blank" rel="noopener noreferrer">Открыть релизы</a>
+    </div>
+    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+      <section id="onboarding-wizard" class="wizard-card" aria-labelledby="wizard-title">
+        <div class="row" style="justify-content: space-between;">
+          <h2 id="wizard-title" style="margin: 0;">Быстрый старт за 3 шага</h2>
+          <button id="wizard-dismiss" class="button-secondary" type="button">Готово, скрыть мастер</button>
         </div>
-      </form>
-      <form id="twitch-logout" method="post" action="/twitch/logout" hidden>
-        <button type="submit">Отключить Twitch</button>
-      </form>
-      <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
-      <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
-    </section>
+        <div class="wizard-steps">
+          <div class="wizard-step">
+            <strong>1. Подключи Twitch</strong>
+            <span id="wizard-twitch-status" class="meta">Проверяем…</span>
+            <button id="wizard-twitch-btn" class="button-secondary" type="button">К разделу Twitch</button>
+          </div>
+          <div class="wizard-step">
+            <strong>2. Добавь ссылку в OBS</strong>
+            <span class="meta">Источник «Браузер», размер <code>400×720</code>.</span>
+            <button id="wizard-copy-btn" type="button">Скопировать ссылку</button>
+            <span id="wizard-copy-status" class="meta" role="status"></span>
+          </div>
+          <div class="wizard-step">
+            <strong>3. Отправь тест</strong>
+            <span class="meta">Проверь, что сообщение видно в предпросмотре и OBS.</span>
+            <button id="wizard-demo-btn" class="button-secondary" type="button">Отправить тест</button>
+            <span id="wizard-demo-status" class="meta" role="status"></span>
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="twitch-title">
+        <h2 id="twitch-title">Twitch</h2>
+        <p>Вход подключает живой чат вашего канала к оверлею. Для проверки без эфира используйте тестовое сообщение ниже.</p>
+        <form id="twitch-login" method="post" action="/twitch/login" hidden>
+          <input id="twitch-use-default-input" type="hidden" name="useDefault" value="0">
+          <div id="twitch-default-hint" hidden>
+            <p class="meta">Приложение настроено по умолчанию — просто нажмите кнопку ниже.</p>
+            <div class="row">
+              <button id="twitch-use-default" type="button">Войти через Twitch</button>
+            </div>
+          </div>
+          <details id="twitch-manual-wrap" class="section-spacer" open>
+            <summary>Свой Client ID (для продвинутых)</summary>
+            <details id="help" class="section-spacer">
+              <summary>Первый вход · где взять Client ID?</summary>
+              <ol>
+                <li>Откройте <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоль Twitch</a> и войдите как стример. Если потребуется, включите двухфакторную аутентификацию.</li>
+                <li>Нажмите <b>Register Your Application</b>. Придумайте уникальное имя, например Open Stream Dashboard и ваш ник.</li>
+                <li>В <b>OAuth Redirect URLs</b> вставьте <code>http://localhost:8787/twitch/callback</code> и нажмите <b>Add</b>.</li>
+                <li>Выберите категорию <b>Application Integration</b> и тип <b>Public</b>. Нажмите <b>Create</b>, затем <b>Manage</b>.</li>
+                <li>Скопируйте <b>Client ID</b> в поле ниже. Секрет и пароль сюда вводить нельзя.</li>
+              </ol>
+            </details>
+            <label for="client-id">Client ID приложения Twitch</label>
+            <div class="row">
+              <input id="client-id" name="clientId" required pattern="[a-zA-Z0-9]{10,64}" maxlength="64" autocomplete="off" spellcheck="false">
+              <button type="submit">Войти через Twitch</button>
+            </div>
+          </details>
+        </form>
+        <form id="twitch-logout" method="post" action="/twitch/logout" hidden>
+          <button type="submit">Отключить Twitch</button>
+        </form>
+        <p class="status" id="twitch-status" role="status">Проверяем подключение…</p>
+        <p class="status" id="chat-status" role="status">Живой чат: проверяем…</p>
+      </section>
     <section id="screens-section" aria-labelledby="screens-title">
       <h2 id="screens-title">Экраны чата и предпросмотр</h2>
       <p>Создавайте отдельные оверлеи для разных сцен OBS — каждый со своей темой, размером шрифта и фильтрами.</p>
@@ -370,6 +544,12 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
           <label class="field" for="screen-fade-seconds">
             Скрывать через (сек, 0 = никогда)
             <input id="screen-fade-seconds" name="fadeSeconds" type="number" min="0" max="3600" step="1" value="0" required>
+            <div class="chip-bar">
+              <button class="chip-btn" type="button" data-fade-preset="0">Никогда</button>
+              <button class="chip-btn" type="button" data-fade-preset="15">15 с</button>
+              <button class="chip-btn" type="button" data-fade-preset="30">30 с</button>
+              <button class="chip-btn" type="button" data-fade-preset="60">60 с</button>
+            </div>
           </label>
           <label class="field" for="screen-emote-scale">
             Масштаб эмоутов (0.5–3.0)
@@ -424,11 +604,11 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
     </section>
     <section id="themes-section" aria-labelledby="themes-title">
       <h2 id="themes-title">Пользовательские темы чата</h2>
-      <p>Загрузите ZIP-архив (до 10 МБ) или локальную папку с <code>index.html</code>. Пользовательские темы запускаются в изолированном <code>iframe</code> с безопасным мостом <code>/theme-bridge.js</code>.</p>
+      <p>Загрузите ZIP-архив (до 10 МБ) с оформлением чата. Темы запускаются в изолированном <code>iframe</code>.</p>
       <ul id="themes-list" class="theme-list" aria-label="Установленные пользовательские темы"></ul>
       <form id="theme-zip-form" class="theme-form">
         <div class="row">
-          <input id="theme-zip-slug" type="text" maxlength="40" pattern="[a-z0-9][a-z0-9-]{0,39}" autocomplete="off" spellcheck="false" placeholder="slug (необязательно)">
+          <input id="theme-zip-slug" class="advanced-only" type="text" maxlength="40" pattern="[a-z0-9][a-z0-9-]{0,39}" autocomplete="off" spellcheck="false" placeholder="slug (необязательно)">
           <input id="theme-zip-name" type="text" maxlength="60" placeholder="Название темы (необязательно)">
         </div>
         <div class="row">
@@ -436,7 +616,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
           <button type="submit">Загрузить ZIP</button>
         </div>
       </form>
-      <details class="section-spacer">
+      <details id="theme-folder-details" class="section-spacer advanced-only">
         <summary>Импортировать из локальной папки</summary>
         <form id="theme-folder-form" class="theme-form">
           <div class="row">
@@ -539,7 +719,13 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
     </section>
     <section id="bot-commands-section" aria-labelledby="bot-commands-title">
       <h2 id="bot-commands-title">Команды чата</h2>
-      <p>Доступные переменные: <code>{user}</code>, <code>{1}</code>, <code>{args}</code>, <code>{count}</code>, <code>{uptime}</code>, <code>{viewers}</code>, <code>{title}</code>, <code>{game}</code>.</p>
+      <p>Выберите готовый шаблон или настройте свою команду вручную.</p>
+      <div class="chip-bar" aria-label="Готовые шаблоны команд">
+        <span class="meta" style="margin:0;">Шаблоны:</span>
+        <button class="chip-btn" type="button" data-cmd-preset="discord">+ !discord</button>
+        <button class="chip-btn" type="button" data-cmd-preset="tg">+ !tg</button>
+        <button class="chip-btn" type="button" data-cmd-preset="uptime">+ !uptime</button>
+      </div>
       <div class="row">
         <input id="bot-cmd-search" type="search" placeholder="Поиск по триггеру, ответу или группе" aria-label="Поиск по командам">
         <select id="bot-cmd-group" aria-label="Фильтр по группе">
@@ -580,6 +766,17 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
           Ответ команды
           <textarea id="bot-cmd-response" rows="2" maxlength="450" required placeholder="Привет, {user}! Наш Discord: ..."></textarea>
         </label>
+        <div class="chip-bar" aria-label="Вставить переменную">
+          <span class="meta" style="margin:0;">Переменные:</span>
+          <button class="chip-btn var-chip" type="button" data-var="{user}">{user}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{uptime}">{uptime}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{viewers}">{viewers}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{1}">{1}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{args}">{args}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{count}">{count}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{title}">{title}</button>
+          <button class="chip-btn var-chip" type="button" data-var="{game}">{game}</button>
+        </div>
         <div class="row options-row">
           <label class="checkbox-row">
             <input id="bot-cmd-enabled" type="checkbox" checked>
@@ -608,8 +805,14 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
             <input id="bot-timer-name" type="text" maxlength="60" required placeholder="Promo">
           </label>
           <label class="field" for="bot-timer-interval">
-            Интервал (60–86400 сек)
-            <input id="bot-timer-interval" type="number" min="60" max="86400" step="1" value="900" required>
+            Интервал (мин)
+            <input id="bot-timer-interval" type="number" min="1" max="1440" step="1" value="15" required>
+            <div class="chip-bar">
+              <button class="chip-btn" type="button" data-timer-preset="5">5 мин</button>
+              <button class="chip-btn" type="button" data-timer-preset="10">10 мин</button>
+              <button class="chip-btn" type="button" data-timer-preset="15">15 мин</button>
+              <button class="chip-btn" type="button" data-timer-preset="30">30 мин</button>
+            </div>
           </label>
           <label class="field" for="bot-timer-lines">
             Мин. сообщений в чате
@@ -650,7 +853,235 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <p id="bot-replies-status" class="status" role="status"></p>
     </section>
   </div>
-</main>
+  <div id="panel-tts" role="tabpanel" aria-labelledby="tab-tts" hidden>
+    <section id="tts-status-section" aria-labelledby="tts-status-title">
+      <h2 id="tts-status-title">Озвучка чата (TTS) и аудио-оверлей</h2>
+      <p>Добавьте <code>/overlay/tts</code> как отдельный источник «Браузер» в OBS (достаточно <code>300×100</code>), чтобы регулировать громкость TTS независимо от остального звука.</p>
+      <div class="row">
+        <input id="tts-overlay-url" type="url" readonly aria-label="URL аудио-оверлея TTS">
+        <button id="tts-copy" type="button">Скопировать URL</button>
+      </div>
+      <p id="tts-copy-status" class="status" role="status"></p>
+      <p id="tts-status-text" class="status" role="status">Загружаем статус TTS…</p>
+      <div class="row section-spacer">
+        <button id="tts-pause-toggle" type="button" disabled>Пауза</button>
+        <button id="tts-skip" class="button-secondary" type="button">Пропустить</button>
+        <button id="tts-clear" class="button-secondary" type="button">Очистить очередь</button>
+        <button id="tts-status-refresh" class="button-secondary" type="button">Обновить</button>
+      </div>
+      <div class="row section-spacer">
+        <input id="tts-test-text" type="text" maxlength="300" placeholder="Привет! Проверка озвучки чата работает." aria-label="Текст для проверки озвучки">
+        <button id="tts-test-btn" type="button">Проверить озвучку</button>
+      </div>
+      <p id="tts-control-status" class="status" role="status"></p>
+    </section>
+    <section id="tts-settings-section" aria-labelledby="tts-settings-title">
+      <h2 id="tts-settings-title">Движок, триггеры и фильтры</h2>
+      <form id="tts-form">
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="tts-enabled" type="checkbox" checked>
+            Озвучка включена
+          </label>
+          <label class="checkbox-row">
+            <input id="tts-read-author" type="checkbox">
+            Озвучивать имя автора
+          </label>
+          <label class="checkbox-row">
+            <input id="tts-allow-demo" type="checkbox" checked>
+            Озвучивать тестовые сообщения
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="tts-engine">
+            Движок синтеза речи
+            <select id="tts-engine">
+              <option value="piper">Piper (офлайн, рекомендуется)</option>
+              <option value="browser">Встроенный голос браузера (0 МБ)</option>
+              <option value="vosk">Vosk TTS (офлайн, тяжёлый)</option>
+              <option value="yandex">Yandex SpeechKit (облако BYOK)</option>
+            </select>
+          </label>
+          <label class="field" for="tts-trigger-mode">
+            Когда озвучивать
+            <select id="tts-trigger-mode">
+              <option value="prefix">По префиксу (например !tts)</option>
+              <option value="all">Все сообщения чата</option>
+              <option value="reward">Награда за баллы канала</option>
+            </select>
+          </label>
+          <label class="field" id="tts-prefix-wrap" for="tts-prefix">
+            Префикс команды
+            <input id="tts-prefix" type="text" maxlength="16" value="!tts" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row" for="tts-volume">
+            Громкость
+            <input id="tts-volume" class="tts-range" type="range" min="0" max="100" step="1" value="85">
+            <span id="tts-volume-value" class="tts-range-value">85%</span>
+          </label>
+          <label class="checkbox-row" for="tts-rate">
+            Скорость
+            <input id="tts-rate" class="tts-range" type="range" min="0.7" max="1.5" step="0.05" value="1">
+            <span id="tts-rate-value" class="tts-range-value">1.00×</span>
+          </label>
+        </div>
+        <div id="tts-engine-piper" class="tts-engine-box">
+          <p id="tts-piper-binary-text" class="meta">Проверяем Piper…</p>
+          <div class="row">
+            <button id="tts-piper-install" class="button-secondary" type="button">Установить Piper</button>
+          </div>
+          <ul id="tts-piper-voices" class="bot-list" aria-label="Голоса Piper"></ul>
+        </div>
+        <div id="tts-engine-browser" class="tts-engine-box" hidden>
+          <p class="meta">Использует системный синтезатор речи браузера / OBS (Web Speech API). Не требует скачивания моделей, но звучание зависит от установленных голосов Windows.</p>
+        </div>
+        <div id="tts-engine-vosk" class="tts-engine-box" hidden>
+          <div class="tts-warning" role="note">
+            Внимание: модели Vosk TTS занимают более 700 МБ на диске и требуют 1–2 ГБ оперативной памяти. Движок загружается лениво — только когда выбран и вызван.
+          </div>
+          <div class="field-grid">
+            <label class="field" for="tts-vosk-model-path">
+              Папка модели Vosk TTS
+              <input id="tts-vosk-model-path" type="text" maxlength="300" placeholder="C:\Models\vosk-model-tts-ru">
+            </label>
+            <label class="field" for="tts-vosk-bin-path">
+              Путь к vosk-tts (необязательно)
+              <input id="tts-vosk-bin-path" type="text" maxlength="300" placeholder="vosk-tts">
+            </label>
+          </div>
+        </div>
+        <div id="tts-engine-yandex" class="tts-engine-box" hidden>
+          <p class="meta">Используется ваш собственный API-ключ Yandex SpeechKit. На Windows ключ шифруется через DPAPI и никогда не возвращается в открытом виде.</p>
+          <p id="tts-yandex-storage-note" class="tts-warning" hidden>Вне Windows ключ хранится только в оперативной памяти до перезапуска сервера.</p>
+          <div class="field-grid">
+            <label class="field" for="tts-yandex-voice">
+              Голос Yandex
+              <select id="tts-yandex-voice"></select>
+            </label>
+            <label class="field" for="tts-yandex-folder">
+              Folder ID (необязательно)
+              <input id="tts-yandex-folder" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <label class="field" for="tts-yandex-key">
+            API-ключ Yandex SpeechKit
+            <input id="tts-yandex-key" type="password" maxlength="256" autocomplete="new-password" placeholder="Вставьте новый ключ для сохранения">
+          </label>
+          <div class="row">
+            <span id="tts-yandex-key-status" class="meta">Ключ не задан</span>
+            <button id="tts-yandex-clear-key" class="button-danger" type="button" hidden>Удалить ключ</button>
+          </div>
+        </div>
+        <div id="tts-reward-wrap" class="tts-engine-box" hidden>
+          <label class="field" for="tts-reward-title">
+            Название награды за баллы канала (без учёта регистра)
+            <input id="tts-reward-title" type="text" maxlength="80" placeholder="Озвучка сообщения">
+          </label>
+          <p id="tts-reward-scope-text" class="meta"></p>
+        </div>
+        <p class="field">Кому разрешена озвучка</p>
+        <div id="tts-roles-grid" class="check-grid" aria-label="Разрешённые роли"></div>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="tts-strip-emotes" type="checkbox" checked>
+            Вырезать эмоуты (Twitch, 7TV, BTTV, FFZ)
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field" for="tts-url-mode">
+            Ссылки в тексте
+            <select id="tts-url-mode">
+              <option value="replace">Заменять словом</option>
+              <option value="remove">Удалять</option>
+              <option value="keep">Оставлять как есть</option>
+            </select>
+          </label>
+          <label class="field" id="tts-url-rep-wrap" for="tts-url-rep">
+            Слово вместо ссылки
+            <input id="tts-url-rep" type="text" maxlength="40" value="ссылка">
+          </label>
+          <label class="field" for="tts-min-len">
+            Мин. длина (симв.)
+            <input id="tts-min-len" type="number" min="1" max="200" step="1" value="2" required>
+          </label>
+          <label class="field" for="tts-max-len">
+            Макс. длина (симв.)
+            <input id="tts-max-len" type="number" min="10" max="500" step="1" value="240" required>
+          </label>
+          <label class="field" for="tts-cd-global">
+            Общий кд (сек)
+            <input id="tts-cd-global" type="number" min="0" max="3600" step="1" value="3" required>
+          </label>
+          <label class="field" for="tts-cd-user">
+            Личный кд (сек)
+            <input id="tts-cd-user" type="number" min="0" max="3600" step="1" value="15" required>
+          </label>
+        </div>
+        <details id="tts-advanced-details" class="section-spacer advanced-only">
+          <summary>Расширенные настройки TTS</summary>
+          <div class="field-grid section-spacer">
+            <label class="field" for="tts-piper-bin-path">
+              Свой путь к piper / piper.exe
+              <input id="tts-piper-bin-path" type="text" maxlength="300" placeholder="автоматически">
+            </label>
+            <label class="field" for="tts-reward-id">
+              ID награды Twitch (необязательно)
+              <input id="tts-reward-id" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+        </details>
+        <div class="row section-spacer">
+          <button id="tts-save" type="submit">Сохранить настройки TTS</button>
+        </div>
+      </form>
+      <form id="tts-reward-upgrade-form" class="section-spacer" method="post" action="/twitch/upgrade" hidden>
+        <input type="hidden" name="scope" value="channel:read:redemptions">
+        <button type="submit">Выдать право чтения наград (channel:read:redemptions)</button>
+      </form>
+      <p id="tts-settings-status" class="status" role="status"></p>
+    </section>
+    <section id="tts-bans-section" aria-labelledby="tts-bans-title">
+      <h2 id="tts-bans-title">Список исключений (мут TTS)</h2>
+      <p>Сообщения этих пользователей никогда не будут озвучиваться. Команда модераторов в чате: <code>!ttsskip</code>.</p>
+      <form id="tts-bans-form">
+        <div class="row">
+          <input id="tts-ban-login" type="text" maxlength="41" required autocomplete="off" spellcheck="false" placeholder="логин без @">
+          <input id="tts-ban-reason" type="text" maxlength="120" placeholder="Причина (необязательно)">
+          <button id="tts-ban-add" type="submit">Добавить</button>
+        </div>
+      </form>
+      <p id="tts-bans-status" class="status" role="status"></p>
+      <ul id="tts-bans-list" class="theme-list" aria-label="Заглушённые пользователи TTS"></ul>
+    </section>
+  </div>
+  <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section aria-labelledby="ui-settings-title">
+      <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
+      <p>В простом режиме скрыты редкие технические поля (slug, локальные пути к папкам и расширенные настройки TTS).</p>
+      <label class="checkbox-row">
+        <input id="ui-advanced-toggle" type="checkbox">
+        Расширенный режим интерфейса
+      </label>
+      <div class="row section-spacer">
+        <button id="wizard-reopen" class="button-secondary" type="button">Открыть мастер первого запуска</button>
+      </div>
+      <p id="ui-mode-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="app-settings-title">
+      <h2 id="app-settings-title">Windows и версия программы</h2>
+      <label class="checkbox-row">
+        <input id="tray-autostart-toggle" type="checkbox" disabled>
+        Запускать вместе с Windows
+      </label>
+      <p id="tray-autostart-note" class="hint">Проверяем поддержку системного трея…</p>
+      <p id="tray-autostart-status" class="status" role="status"></p>
+      <p id="app-version-text" class="meta">Версия: dev</p>
+    </section>
+  </div>
+  </main>
+</div>
 <script src="/twitch.js"></script>
 <script>
 const url = document.querySelector('#overlay-url')
@@ -774,4 +1205,6 @@ for (const tab of tabs) {
 <script src="/screens.js"></script>
 <script src="/history.js"></script>
 <script src="/bot.js"></script>
+<script src="/tts.js"></script>
+<script src="/onboarding.js"></script>
 </html>

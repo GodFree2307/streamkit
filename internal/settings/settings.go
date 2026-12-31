@@ -64,4 +64,5 @@ func Register(mux *http.ServeMux, db *sql.DB, bus *events.Bus) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(data)
 	})
+	registerOnboarding(mux, db)
 }

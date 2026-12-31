@@ -160,6 +160,16 @@ func TestEmotesFetchCacheDiskReloadAndRefresh(t *testing.T) {
 	if err != nil || len(diskCat.Emotes) != 4 || hits.Load() != 6 {
 		t.Fatalf("expected disk cache hit: len=%d hits=%d err=%v", len(diskCat.Emotes), hits.Load(), err)
 	}
+	codes := mgr2.EmoteCodes()
+	for _, want := range []string{"SharedEmote", "CatJAM", "LULW", "KEKW"} {
+		if _, ok := codes[want]; !ok {
+			t.Fatalf("EmoteCodes missing %q: %+v", want, codes)
+		}
+	}
+	delete(codes, "CatJAM")
+	if _, ok := mgr2.EmoteCodes()["CatJAM"]; !ok {
+		t.Fatal("mutating returned EmoteCodes affected Manager state")
+	}
 
 	// TTL expiry triggers refetch.
 	now = now.Add(2 * time.Hour)

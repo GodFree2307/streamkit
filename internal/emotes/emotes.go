@@ -346,6 +346,22 @@ func (m *Manager) Refresh(ctx context.Context) (Catalog, error) {
 	return m.refresh(ctx, m.currentChannelID(), true)
 }
 
+// EmoteCodes returns a copy set of currently loaded in-memory emote codes without making network calls.
+func (m *Manager) EmoteCodes() map[string]struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cached == nil || len(m.cached.Emotes) == 0 {
+		return nil
+	}
+	out := make(map[string]struct{}, len(m.cached.Emotes))
+	for _, em := range m.cached.Emotes {
+		if em.Code != "" {
+			out[em.Code] = struct{}{}
+		}
+	}
+	return out
+}
+
 func (m *Manager) refresh(ctx context.Context, channelID string, force bool) (Catalog, error) {
 	m.fetchMu.Lock()
 	defer m.fetchMu.Unlock()
