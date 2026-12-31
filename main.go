@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/events"
@@ -137,6 +138,7 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	emotes.Register(ctx, mux, bus, tw, emotes.Options{
 		CachePath: emotesCachePathForDB(db),
 	})
+	bot.Register(ctx, mux, db, bus, tw, bot.Options{})
 	themes.Register(mux, themeStore, func(ctx context.Context, slug string) {
 		_ = chatSvc.Screens().ResetTheme(ctx, slug)
 	})

@@ -116,11 +116,11 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite tables `bot_commands`, `bot_timers`, `bot_event_replies`; progressive Twitch scopes: `user:write:chat` (and `user:bot` if needed for separate bot flows).
 - **Depends on:** 1.2, 1.3
 - **Deliverables:**
-  - [ ] Add progressive OAuth scope upgrade flow so existing users can grant `user:write:chat` cleanly (with optional separate bot account or broadcaster identity).
-  - [ ] Build unified `internal/bot` command registry allowing other modules to register built-in commands (`!commands`, `!deaths`, `!tts`, `!quote`, etc.) alongside user-defined commands.
-  - [ ] Support command variables (`{user}`, `{1}`, `{args}`, `{uptime}`, `{viewers}`), role permissions (everyone, subscriber, VIP, moderator, broadcaster), global & per-user cooldowns, and search/group filters in dashboard UI.
-  - [ ] Implement periodic timers with interval, minimum chat activity threshold, and "only while stream is live" guard.
-  - [ ] Implement event auto-replies (stream start/end, follow, sub, resub, gift sub, raid, bits, donation) with 2-second burst spacing to respect rate limits.
+  - [x] Add progressive OAuth scope upgrade flow so existing users can grant `user:write:chat` cleanly (with optional separate bot account or broadcaster identity).
+  - [x] Build unified `internal/bot` command registry allowing other modules to register built-in commands (`!commands`, `!deaths`, `!tts`, `!quote`, etc.) alongside user-defined commands.
+  - [x] Support command variables (`{user}`, `{1}`, `{args}`, `{uptime}`, `{viewers}`), role permissions (everyone, subscriber, VIP, moderator, broadcaster), global & per-user cooldowns, and search/group filters in dashboard UI.
+  - [x] Implement periodic timers with interval, minimum chat activity threshold, and "only while stream is live" guard.
+  - [x] Implement event auto-replies (stream start/end, follow, sub, resub, gift sub, raid, bits, donation) with 2-second burst spacing to respect rate limits.
 - **Done when:** Command parser, template substitution, permissions, cooldowns, and burst throttling pass unit tests; bot replies work in chat when write scope is authorized.
 
 ### 1.7 Chat Text-to-Speech (TTS)

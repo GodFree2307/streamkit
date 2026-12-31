@@ -559,3 +559,35 @@ func TestEmotesEndpointsEnforceHostAndOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestBotAndUpgradeEndpointsEnforceHostAndOrigin(t *testing.T) {
+	server := handler(t.Context(), testDB(t))
+	for _, tc := range []struct {
+		method, url, origin, body string
+		want                      int
+	}{
+		{http.MethodGet, "http://example.org/bot/commands", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://example.org/bot/timers", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://example.org/bot/replies", "", "", http.StatusForbidden},
+		{http.MethodGet, "http://example.org/bot/status", "", "", http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/bot/commands", "https://example.org", `{}`, http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/bot/timers", "https://example.org", `{}`, http.StatusForbidden},
+		{http.MethodPut, "http://" + address + "/bot/replies", "https://example.org", `{"replies":[]}`, http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/bot/status", "https://example.org", `{"enabled":true}`, http.StatusForbidden},
+		{http.MethodPost, "http://" + address + "/twitch/upgrade", "https://example.org", `scope=user:write:chat`, http.StatusForbidden},
+		{http.MethodGet, "http://" + address + "/bot/commands", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/bot/timers", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/bot/replies", "", "", http.StatusOK},
+		{http.MethodGet, "http://" + address + "/bot/status", "", "", http.StatusOK},
+	} {
+		req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s (origin=%q) = %d, want %d (body=%s)", tc.method, tc.url, tc.origin, w.Code, tc.want, w.Body.String())
+		}
+	}
+}

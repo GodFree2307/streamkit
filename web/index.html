@@ -220,6 +220,54 @@ iframe {
 .theme-form { margin-top: 12px; }
 .theme-form .row { margin-bottom: 10px; }
 input[type="file"] { flex: 1 1 240px; padding: 8px; }
+.bot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.bot-item {
+  padding: 12px 14px;
+  background: #101014;
+  border: 1px solid #30303a;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.bot-item.is-disabled { opacity: .65; }
+.bot-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+.bot-item-title { color: #abf2d0; font-weight: 700; }
+.bot-item-text {
+  margin: 0 0 10px;
+  color: #e4e0ec;
+  white-space: pre-wrap;
+}
+.bot-item-meta {
+  font-size: .8125rem;
+  color: #9c95a9;
+}
+.bot-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bot-item-actions button {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: .875rem;
+}
+.bot-reply-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 </style>
 <main>
   <header>
@@ -229,6 +277,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
   <div class="tabs" role="tablist" aria-label="Разделы панели">
     <button id="tab-overview" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Оверлей и настройки</button>
     <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history">История чата</button>
+    <button id="tab-bot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bot">Чат-бот</button>
   </div>
   <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
     <section aria-labelledby="twitch-title">
@@ -472,6 +521,135 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       </div>
     </section>
   </div>
+  <div id="panel-bot" role="tabpanel" aria-labelledby="tab-bot" hidden>
+    <section id="bot-status-section" aria-labelledby="bot-status-title">
+      <h2 id="bot-status-title">Статус чат-бота</h2>
+      <p>Локальный бот обрабатывает команды из живого чата Twitch, запускает таймеры и отвечает на события канала с паузой 2 с между сообщениями.</p>
+      <p id="bot-status-text" class="status" role="status">Загружаем статус чат-бота…</p>
+      <p id="bot-scope-text" class="meta">Проверяем права Twitch…</p>
+      <div class="row">
+        <button id="bot-toggle" type="button" disabled>Поставить на паузу</button>
+        <button id="bot-status-refresh" class="button-secondary" type="button">Обновить статус</button>
+      </div>
+      <form id="bot-upgrade-form" class="section-spacer" method="post" action="/twitch/upgrade" hidden>
+        <input type="hidden" name="scope" value="user:write:chat">
+        <button type="submit">Выдать право на отправку в чат (user:write:chat)</button>
+      </form>
+      <p id="bot-control-status" class="status" role="status"></p>
+    </section>
+    <section id="bot-commands-section" aria-labelledby="bot-commands-title">
+      <h2 id="bot-commands-title">Команды чата</h2>
+      <p>Доступные переменные: <code>{user}</code>, <code>{1}</code>, <code>{args}</code>, <code>{count}</code>, <code>{uptime}</code>, <code>{viewers}</code>, <code>{title}</code>, <code>{game}</code>.</p>
+      <div class="row">
+        <input id="bot-cmd-search" type="search" placeholder="Поиск по триггеру, ответу или группе" aria-label="Поиск по командам">
+        <select id="bot-cmd-group" aria-label="Фильтр по группе">
+          <option value="">Все группы</option>
+        </select>
+        <button id="bot-cmd-refresh" class="button-secondary" type="button">Обновить</button>
+      </div>
+      <form id="bot-cmd-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="bot-cmd-trigger">
+            Триггер (начинается с !)
+            <input id="bot-cmd-trigger" type="text" maxlength="32" required autocomplete="off" spellcheck="false" placeholder="!discord">
+          </label>
+          <label class="field" for="bot-cmd-group-input">
+            Группа
+            <input id="bot-cmd-group-input" type="text" maxlength="40" autocomplete="off" placeholder="links">
+          </label>
+          <label class="field" for="bot-cmd-perm">
+            Доступ
+            <select id="bot-cmd-perm">
+              <option value="everyone">Все</option>
+              <option value="subscriber">Подписчики</option>
+              <option value="vip">VIP</option>
+              <option value="moderator">Модераторы</option>
+              <option value="broadcaster">Стример</option>
+            </select>
+          </label>
+          <label class="field" for="bot-cmd-cd-global">
+            Глобальный кд (сек)
+            <input id="bot-cmd-cd-global" type="number" min="0" max="86400" step="1" value="5" required>
+          </label>
+          <label class="field" for="bot-cmd-cd-user">
+            Личный кд (сек)
+            <input id="bot-cmd-cd-user" type="number" min="0" max="86400" step="1" value="15" required>
+          </label>
+        </div>
+        <label class="field" for="bot-cmd-response">
+          Ответ команды
+          <textarea id="bot-cmd-response" rows="2" maxlength="450" required placeholder="Привет, {user}! Наш Discord: ..."></textarea>
+        </label>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="bot-cmd-enabled" type="checkbox" checked>
+            Команда включена
+          </label>
+        </div>
+        <div class="row">
+          <button id="bot-cmd-submit" type="submit">Добавить команду</button>
+          <button id="bot-cmd-cancel" class="button-secondary" type="button" hidden>Отмена</button>
+        </div>
+      </form>
+      <p id="bot-cmd-status" class="status" role="status"></p>
+      <ul id="bot-cmd-list" class="bot-list" aria-label="Пользовательские команды"></ul>
+      <details class="section-spacer" open>
+        <summary>Встроенные команды</summary>
+        <ul id="bot-builtins-list" class="bot-list" aria-label="Встроенные команды"></ul>
+      </details>
+    </section>
+    <section id="bot-timers-section" aria-labelledby="bot-timers-title">
+      <h2 id="bot-timers-title">Таймеры</h2>
+      <p>Периодические сообщения с проверкой активности чата и защитой «только в прямом эфире».</p>
+      <form id="bot-timer-form">
+        <div class="field-grid">
+          <label class="field" for="bot-timer-name">
+            Название
+            <input id="bot-timer-name" type="text" maxlength="60" required placeholder="Promo">
+          </label>
+          <label class="field" for="bot-timer-interval">
+            Интервал (60–86400 сек)
+            <input id="bot-timer-interval" type="number" min="60" max="86400" step="1" value="900" required>
+          </label>
+          <label class="field" for="bot-timer-lines">
+            Мин. сообщений в чате
+            <input id="bot-timer-lines" type="number" min="0" max="1000" step="1" value="5" required>
+          </label>
+        </div>
+        <label class="field" for="bot-timer-message">
+          Текст таймера
+          <textarea id="bot-timer-message" rows="2" maxlength="450" required placeholder="Не забудьте подписаться на канал!"></textarea>
+        </label>
+        <div class="row options-row">
+          <label class="checkbox-row">
+            <input id="bot-timer-live" type="checkbox" checked>
+            Только в прямом эфире
+          </label>
+          <label class="checkbox-row">
+            <input id="bot-timer-enabled" type="checkbox" checked>
+            Таймер включён
+          </label>
+        </div>
+        <div class="row">
+          <button id="bot-timer-submit" type="submit">Добавить таймер</button>
+          <button id="bot-timer-cancel" class="button-secondary" type="button" hidden>Отмена</button>
+        </div>
+      </form>
+      <p id="bot-timer-status" class="status" role="status"></p>
+      <ul id="bot-timer-list" class="bot-list" aria-label="Таймеры"></ul>
+    </section>
+    <section id="bot-replies-section" aria-labelledby="bot-replies-title">
+      <h2 id="bot-replies-title">Автоответы на события</h2>
+      <p>Переменные: <code>{user}</code>, <code>{amount}</code>, <code>{currency}</code>, <code>{months}</code>, <code>{viewers}</code>, <code>{title}</code>, <code>{message}</code>. По умолчанию все автоответы выключены.</p>
+      <form id="bot-replies-form">
+        <ul id="bot-replies-list" class="bot-list" aria-label="Автоответы на события"></ul>
+        <div class="row section-spacer">
+          <button id="bot-replies-save" type="submit">Сохранить автоответы</button>
+        </div>
+      </form>
+      <p id="bot-replies-status" class="status" role="status"></p>
+    </section>
+  </div>
 </main>
 <script src="/twitch.js"></script>
 <script>
@@ -576,7 +754,24 @@ window.addEventListener('message', event => {
     // Ignore malformed status event payloads.
   }
 })
+
+const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
+const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'))
+function selectTab(activeTab) {
+  const panelId = activeTab.getAttribute('aria-controls')
+  for (const tab of tabs) {
+    tab.setAttribute('aria-selected', String(tab === activeTab))
+  }
+  for (const panel of panels) {
+    panel.hidden = panel.id !== panelId
+  }
+  window.dispatchEvent(new CustomEvent('osd:tab-change', { detail: { panelId } }))
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectTab(tab))
+}
 </script>
 <script src="/screens.js"></script>
 <script src="/history.js"></script>
+<script src="/bot.js"></script>
 </html>
