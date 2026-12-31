@@ -590,7 +590,16 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
 }
 .dh-item.is-excluded { opacity: .62; }
 #panel-obs .field > input,
-#panel-obs .field > select { flex: 0 0 auto; }
+#panel-obs .field > select,
+#panel-counters .field > input,
+#panel-counters .field > select { flex: 0 0 auto; }
+.counter-preview-frame {
+  width: 100%;
+  height: 140px;
+  border: 1px dashed rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: transparent;
+}
 .obs-preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -615,6 +624,7 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <button id="tab-donatestats" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatestats">Топы и итоги</button>
       <button id="tab-donatehistory" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-donatehistory">История донатов</button>
       <button id="tab-obs" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-obs">OBS и сцены</button>
+      <button id="tab-counters" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-counters">Счётчики и таймеры</button>
       <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings">Настройки</button>
     </div>
     <div class="sidebar-footer">
@@ -2460,6 +2470,214 @@ input[type="file"] { flex: 1 1 240px; padding: 8px; }
       <p id="obs-prof-status" class="status" role="status"></p>
     </section>
   </div>
+  <div id="panel-counters" role="tabpanel" aria-labelledby="tab-counters" hidden>
+    <section aria-labelledby="cnt-main-title">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="cnt-main-title" style="margin:0;">Счётчики, таймеры и сабатон</h2>
+        <button id="cnt-add-dock" class="chip-btn" type="button">+ Док в OBS</button>
+      </div>
+      <p>Создавайте числовые счётчики, обратный отсчёт, секундомер, аптайм и сохраняемый сабатон. Готовые шаблоны добавляются в один клик:</p>
+      <div id="cnt-presets" class="chip-bar"></div>
+      <ul id="cnt-list" class="alerts-rule-list section-spacer" aria-label="Список счётчиков и таймеров"></ul>
+      <p id="cnt-global-status" class="status" role="status"></p>
+    </section>
+    <section id="cnt-detail-section" aria-labelledby="cnt-detail-title" hidden>
+      <h2 id="cnt-detail-title">Оверлей, привязки и журнал</h2>
+      <iframe id="cnt-preview-frame" class="counter-preview-frame" title="Предпросмотр счётчика"></iframe>
+      <div class="row section-spacer">
+        <code id="cnt-overlay-url"></code>
+        <button id="cnt-copy-url" class="chip-btn" type="button">Копировать ссылку</button>
+        <button id="cnt-add-obs" class="chip-btn" type="button">+ Добавить в OBS</button>
+        <button id="cnt-test-zero" class="chip-btn" type="button">Тест нуля</button>
+      </div>
+      <p id="cnt-detail-status" class="status" role="status"></p>
+      <h3>Автопривязки к событиям</h3>
+      <ul id="cnt-bindings-list" class="alerts-rule-list"></ul>
+      <form id="cnt-bind-form" class="section-spacer">
+        <div class="field-grid">
+          <label class="field" for="cnt-bind-event">
+            Событие
+            <select id="cnt-bind-event">
+              <option value="donation">Донат</option>
+              <option value="sub">Подписка</option>
+              <option value="resub">Продление</option>
+              <option value="gift_sub">Подарочные сабы</option>
+              <option value="bits">Битсы</option>
+              <option value="redemption">Награда за баллы</option>
+              <option value="raid">Рейд</option>
+              <option value="follow">Фоллоу</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-bind-mode">
+            Режим
+            <select id="cnt-bind-mode">
+              <option value="per_event">За каждое событие</option>
+              <option value="per_unit">За каждые N единиц (с остатком)</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-bind-unit">
+            Шаг единиц (N)
+            <input id="cnt-bind-unit" type="number" step="any" min="0.01" value="100">
+          </label>
+          <label class="field" for="cnt-bind-delta">
+            Изменение (+ / −, для таймера в сек.)
+            <input id="cnt-bind-delta" type="number" step="any" value="60">
+          </label>
+          <label class="field advanced-only" for="cnt-bind-min">
+            Мин. сумма
+            <input id="cnt-bind-min" type="number" step="any" min="0" placeholder="любая">
+          </label>
+          <label class="field advanced-only" for="cnt-bind-max">
+            Макс. сумма
+            <input id="cnt-bind-max" type="number" step="any" min="0" placeholder="любая">
+          </label>
+          <label class="field advanced-only" for="cnt-bind-keyword">
+            Ключевое слово
+            <input id="cnt-bind-keyword" type="text" maxlength="80" placeholder="необязательно">
+          </label>
+          <label class="field advanced-only" for="cnt-bind-reward">
+            Подстрока названия награды
+            <input id="cnt-bind-reward" type="text" maxlength="120" placeholder="необязательно">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit" class="button-secondary">Добавить привязку</button>
+        </div>
+      </form>
+      <p id="cnt-bind-status" class="status" role="status"></p>
+      <div class="row section-spacer" style="justify-content:space-between;">
+        <h3 style="margin:0;">Журнал изменений</h3>
+        <button id="cnt-log-refresh" class="chip-btn" type="button">Обновить журнал</button>
+      </div>
+      <ul id="cnt-log-list" class="alerts-rule-list section-spacer"></ul>
+    </section>
+    <section aria-labelledby="cnt-form-title">
+      <h2 id="cnt-form-title">Создать счётчик или таймер</h2>
+      <form id="cnt-form">
+        <div class="field-grid">
+          <label class="field" for="cnt-name">
+            Название
+            <input id="cnt-name" type="text" maxlength="60" required placeholder="Например, Смерти или Сабатон">
+          </label>
+          <label class="field" for="cnt-kind">
+            Тип
+            <select id="cnt-kind">
+              <option value="number">Числовой счётчик</option>
+              <option value="subathon">Сабатон (сохраняемый)</option>
+              <option value="countdown">Обратный отсчёт</option>
+              <option value="stopwatch">Секундомер</option>
+              <option value="uptime">Аптайм стрима</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-command">
+            Команда в чате
+            <input id="cnt-command" type="text" maxlength="32" placeholder="!deaths">
+          </label>
+          <label class="field" for="cnt-role">
+            Кто может менять
+            <select id="cnt-role">
+              <option value="broadcaster">Только стример</option>
+              <option value="moderator" selected>Модераторы и выше</option>
+              <option value="vip">VIP и выше</option>
+              <option value="subscriber">Подписчики и выше</option>
+              <option value="everyone">Все зрители</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-initial">
+            Начальное значение (сек. для таймера)
+            <input id="cnt-initial" type="number" step="any" value="0">
+          </label>
+          <label class="field" for="cnt-step">
+            Шаг (+ / −)
+            <input id="cnt-step" type="number" step="any" min="0.01" value="1">
+          </label>
+          <label class="field" for="cnt-prefix">
+            Префикс
+            <input id="cnt-prefix" type="text" maxlength="32" placeholder="Смерти: ">
+          </label>
+          <label class="field" for="cnt-suffix">
+            Суффикс
+            <input id="cnt-suffix" type="text" maxlength="32" placeholder=" раз">
+          </label>
+          <label class="field" for="cnt-theme">
+            Тема оформления
+            <select id="cnt-theme">
+              <option value="badge">Значок</option>
+              <option value="big-number">Крупная цифра</option>
+              <option value="neon">Неон</option>
+              <option value="scoreboard">Табло</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-zero-sound">
+            Звук при нуле
+            <select id="cnt-zero-sound">
+              <option value="chime">Перезвон</option>
+            </select>
+          </label>
+          <label class="field" for="cnt-zero-text">
+            Текст при нуле
+            <input id="cnt-zero-text" type="text" maxlength="120" placeholder="Время вышло!">
+          </label>
+          <label class="field" for="cnt-zero-chat">
+            Сообщение в чат при нуле
+            <input id="cnt-zero-chat" type="text" maxlength="300" placeholder="Финиш: {name}!">
+          </label>
+          <label class="field" for="cnt-zero-scene">
+            Сцена OBS при нуле
+            <input id="cnt-zero-scene" type="text" maxlength="120" placeholder="Ending">
+          </label>
+          <label class="field advanced-only" for="cnt-id">
+            ID (slug)
+            <input id="cnt-id" type="text" maxlength="40" placeholder="автоматически">
+          </label>
+          <label class="field advanced-only" for="cnt-min">
+            Минимум
+            <input id="cnt-min" type="number" step="any" placeholder="нет">
+          </label>
+          <label class="field advanced-only" for="cnt-max">
+            Максимум
+            <input id="cnt-max" type="number" step="any" placeholder="нет">
+          </label>
+          <label class="field advanced-only" for="cnt-accent">
+            Цвет акцента
+            <input id="cnt-accent" type="color" value="#abf2d0">
+          </label>
+          <label class="field advanced-only" for="cnt-text-color">
+            Цвет текста
+            <input id="cnt-text-color" type="color" value="#f2eff8">
+          </label>
+          <label class="field advanced-only" for="cnt-bg-color">
+            Цвет фона
+            <input id="cnt-bg-color" type="color" value="#14131a">
+          </label>
+        </div>
+        <div class="row options-row">
+          <label class="checkbox-row"><input id="cnt-only-live" type="checkbox">Таймер идёт только во время эфира</label>
+        </div>
+        <div class="row section-spacer">
+          <button id="cnt-save" type="submit">Создать</button>
+          <button id="cnt-cancel" class="button-secondary" type="button" hidden>Отмена</button>
+        </div>
+      </form>
+      <p id="cnt-form-status" class="status" role="status"></p>
+    </section>
+    <section class="advanced-only" aria-labelledby="cnt-assets-title">
+      <h2 id="cnt-assets-title">Свои звуки и темы оформления (ZIP)</h2>
+      <form id="cnt-audio-form" class="row">
+        <input id="cnt-audio-file" type="file" accept=".mp3,.wav,.ogg" aria-label="Аудиофайл при нуле">
+        <button type="submit" class="button-secondary">Загрузить звук (mp3/wav/ogg)</button>
+      </form>
+      <p id="cnt-audio-status" class="status" role="status"></p>
+      <ul id="cnt-audio-list" class="alerts-rule-list"></ul>
+      <form id="cnt-theme-zip-form" class="row section-spacer">
+        <input id="cnt-theme-slug" type="text" maxlength="40" placeholder="slug-temy" required aria-label="ID темы">
+        <input id="cnt-theme-zip" type="file" accept=".zip" required aria-label="ZIP архив темы">
+        <button type="submit" class="button-secondary">Загрузить ZIP-тему</button>
+      </form>
+      <p id="cnt-theme-status" class="status" role="status"></p>
+      <ul id="cnt-custom-themes" class="alerts-rule-list"></ul>
+    </section>
+  </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title">Интерфейс и первый запуск</h2>
@@ -2595,7 +2813,8 @@ const osdSSETopics = [
   'emotes.updated', 'bot.status', 'tts.play', 'tts.skip', 'tts.settings',
   'tts.state', 'donation', 'channel.event', 'donations.status',
   'alert.play', 'alert.skip', 'alert.status', 'goal.updated',
-  'donatestats.updated', 'donatestats.flash', 'obs.status'
+  'donatestats.updated', 'donatestats.flash', 'obs.status',
+  'counter.updated', 'counter.deleted', 'counter.zero'
 ]
 function dispatchOSDTopic(topic, data) {
   if (topic === 'chat.status') {
@@ -2648,5 +2867,6 @@ for (const tab of tabs) {
 <script src="/donate-stats.js"></script>
 <script src="/donate-history.js"></script>
 <script src="/obs.js"></script>
+<script src="/counters.js"></script>
 <script src="/onboarding.js"></script>
 </html>
