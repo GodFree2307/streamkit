@@ -104,6 +104,20 @@ func TestAliasMergeConsistencyAcrossHistoryLeaderboardAndSummary(t *testing.T) {
 		t.Fatalf("history total after hiding from leaderboard = %v, want 1600", hist.Summary.TotalAmount)
 	}
 
+	// Manual donation using an aliased & hidden nickname returns resolved canonicalDonor and isHidden immediately.
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/donate/manual", bytes.NewBufferString(`{"donorName":"AlicePay","amount":50,"currency":"RUB"}`)))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("POST aliased manual = %d: %s", w.Code, w.Body.String())
+	}
+	var manualItem HistoryItem
+	if err := json.Unmarshal(w.Body.Bytes(), &manualItem); err != nil {
+		t.Fatal(err)
+	}
+	if manualItem.CanonicalDonor != "AliceMain" || !manualItem.IsHidden {
+		t.Fatalf("aliased manual item = %+v, want canonicalDonor=AliceMain isHidden=true", manualItem)
+	}
+
 	// Delete alias removes mapping cleanly.
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/donate/aliases/alicepay", nil))

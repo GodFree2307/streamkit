@@ -343,12 +343,14 @@ func (s *Store) InsertManualDonation(ctx context.Context, req ManualDonationRequ
 			return HistoryItem{}, err
 		}
 	}
+	canon, _, _, isHidden := ResolveDonor(donor, s.LoadCuration(ctx), "Аноним")
 	return HistoryItem{
 		ID:              id,
 		Provider:        donations.ProviderManual,
 		ExternalID:      id,
 		DonorName:       donor,
-		CanonicalDonor:  donor,
+		CanonicalDonor:  canon,
+		IsHidden:        isHidden,
 		Amount:          amount,
 		Currency:        curCode,
 		AmountConverted: amountBase,
@@ -370,7 +372,6 @@ func (s *Store) PatchDonation(ctx context.Context, id string, req PatchDonationR
 		return HistoryItem{}, ErrNotFound
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	var (
 		row      HistoryRow
@@ -387,9 +388,11 @@ func (s *Store) PatchDonation(ctx context.Context, id string, req PatchDonationR
 		&row.Message, &isGift, &row.GiftName, &excluded, &tsRaw,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
+		s.mu.Unlock()
 		return HistoryItem{}, ErrNotFound
 	}
 	if err != nil {
+		s.mu.Unlock()
 		return HistoryItem{}, err
 	}
 	row.IsGift = isGift != 0
@@ -402,6 +405,7 @@ func (s *Store) PatchDonation(ctx context.Context, id string, req PatchDonationR
 	if req.DonorName != nil {
 		name := clampRunes(*req.DonorName, maxDonorNameRunes)
 		if name == "" || hasControlChar(name) {
+			s.mu.Unlock()
 			return HistoryItem{}, fmt.Errorf("%w: donorName must not be empty", ErrInvalidInput)
 		}
 		row.DonorName = name
@@ -415,17 +419,21 @@ func (s *Store) PatchDonation(ctx context.Context, id string, req PatchDonationR
 		WHERE id = ? AND is_test = 0`,
 		row.DonorName, row.Message, boolToInt(row.Excluded), id,
 	); err != nil {
+		s.mu.Unlock()
 		return HistoryItem{}, err
 	}
+	s.mu.Unlock()
 
 	baseCur := s.GetBaseCurrency(ctx)
 	converted := donations.ConvertToBase(row.Amount, row.Currency, baseCur)
+	canon, _, _, isHidden := ResolveDonor(row.DonorName, s.LoadCuration(ctx), "Аноним")
 	return HistoryItem{
 		ID:              row.ID,
 		Provider:        row.Provider,
 		ExternalID:      row.ExternalID,
 		DonorName:       row.DonorName,
-		CanonicalDonor:  row.DonorName,
+		CanonicalDonor:  canon,
+		IsHidden:        isHidden,
 		Amount:          row.Amount,
 		Currency:        row.Currency,
 		AmountConverted: converted,
