@@ -224,10 +224,10 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 - **Storage / Scopes:** SQLite `donor_aliases`, `donor_flags`, `manual_streams` tables; no new Twitch scopes.
 - **Depends on:** 2.1, 2.4
 - **Deliverables:**
-  - [ ] Build dashboard History view with period summaries (total, count, average, largest, daily & per-provider breakdown) and search by nickname/message.
-  - [ ] Support merging multiple nicknames into one donor identity, hiding specific donors from leaderboards, excluding individual donations, and adding manual entries (e.g. direct transfers).
-  - [ ] Add manual "Start Stream" / "End Stream" session markers so donation stats also work for non-Twitch broadcasts.
-  - [ ] Implement UTF-8 CSV export (with formula-injection escaping for spreadsheet safety).
+  - [x] Build dashboard History view with period summaries (total, count, average, largest, daily & per-provider breakdown) and search by nickname/message.
+  - [x] Support merging multiple nicknames into one donor identity, hiding specific donors from leaderboards, excluding individual donations, and adding manual entries (e.g. direct transfers).
+  - [x] Add manual "Start Stream" / "End Stream" session markers so donation stats also work for non-Twitch broadcasts.
+  - [x] Implement UTF-8 CSV export (with formula-injection escaping for spreadsheet safety).
 - **Done when:** Merged aliases aggregate consistently across leaderboards and summaries, manual entries appear in CSV export, and CSV cells starting with `=`, `+`, `-`, `@` are neutralized.
 
 ---
@@ -429,7 +429,7 @@ Build a free, local-first, open-source (`AGPL-3.0-only`) Windows streamer dashbo
 | 2.2 | Alerts Overlay & Rule Engine | `alerts`, `tts`, `storage` | `/overlay/donate/alerts` | — | 1.7, 2.1 | Done |
 | 2.3 | Fundraising Goal Overlay | `goal`, `donations`, `themes`, `storage` | `/overlay/goal` | — | 1.4, 2.1 | Done |
 | 2.4 | Donation Leaderboards & Summaries | `donatestats`, `donations`, `bot`, `storage` | `/overlay/donate/stats/<id>` | — | 1.6, 2.1 | Done |
-| 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Planned |
+| 2.5 | Donation History, Curation & CSV | `donatestats`, `donations`, `storage` | Dashboard History, `/donate/export.csv` | — | 2.1, 2.4 | Done |
 | 3.1 | OBS WebSocket Client & Profiles | `obs`, `storage` | Dashboard OBS tab, docks | — | 0 | Planned |
 | 3.2 | Counters, Timers & Subathon | `counters`, `obs`, `bot`, `storage` | `/overlay/counter/<id>`, `/dock/counters` | — | 1.6, 2.1, 3.1 | Planned |
 | 3.3 | Stream-End Countdown & Raid Overlay | `overlays`, `obs`, `donations`, `bot` | `/overlay/end-stream`, `/overlay/raid` | — | 2.1, 3.1, 3.2 | Planned |
