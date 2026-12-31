@@ -123,8 +123,11 @@ func TestThemesBuiltInsImportServeAndDelete(t *testing.T) {
 	if sw.Code != http.StatusOK {
 		t.Fatalf("GET theme asset status=%d body=%s", sw.Code, sw.Body.String())
 	}
-	if csp := sw.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "connect-src 'none'") {
-		t.Fatalf("missing strict CSP header: %q", csp)
+	csp := sw.Header().Get("Content-Security-Policy")
+	for _, want := range []string{"connect-src 'none'", "https://static-cdn.jtvnw.net", "https://cdn.7tv.app", "https://cdn.betterttv.net", "https://cdn.frankerfacez.com"} {
+		if !strings.Contains(csp, want) {
+			t.Fatalf("CSP %q missing %q", csp, want)
+		}
 	}
 	if sw.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("missing no-store header: %q", sw.Header().Get("Cache-Control"))

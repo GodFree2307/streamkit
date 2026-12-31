@@ -53,15 +53,23 @@ func TestChatScreensDefaultSeedCRUDValidationAndOverlay(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Screens) != 1 || list.Screens[0].ID != "default" || list.Screens[0].FontSize != 26 || list.Screens[0].Theme != "classic" {
+	if len(list.Screens) != 1 || list.Screens[0].ID != "default" || list.Screens[0].FontSize != 26 || list.Screens[0].Theme != "classic" ||
+		!list.Screens[0].ShowTwitchEmotes || !list.Screens[0].Show7TVEmotes || !list.Screens[0].ShowBTTVEmotes || !list.Screens[0].ShowFFZEmotes || list.Screens[0].EmoteScale != 1.0 {
 		t.Fatalf("unexpected default screen: %+v", list.Screens)
 	}
 
-	// Create custom screen with custom theme.
-	createBody := `{"id":"scene-ticker","name":"Тикер","theme":"neon","fontSize":30,"lineHeight":1.2,"maxMessages":10,"fadeSeconds":15,"highlightRoles":false,"showBadges":false,"showTimestamps":true,"showChannelEvents":false,"hideBots":false}`
+	// Create custom screen with custom theme and emote settings.
+	createBody := `{"id":"scene-ticker","name":"Тикер","theme":"neon","fontSize":30,"lineHeight":1.2,"maxMessages":10,"fadeSeconds":15,"highlightRoles":false,"showBadges":false,"showTimestamps":true,"showChannelEvents":false,"hideBots":false,"showTwitchEmotes":true,"show7tvEmotes":false,"showBttvEmotes":true,"showFfzEmotes":false,"emoteScale":1.5}`
 	w = req(http.MethodPost, "/chat/screens", createBody)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("POST screen status=%d body=%s", w.Code, w.Body.String())
+	}
+	var createdSc Screen
+	if err := json.Unmarshal(w.Body.Bytes(), &createdSc); err != nil {
+		t.Fatal(err)
+	}
+	if !createdSc.ShowTwitchEmotes || createdSc.Show7TVEmotes || !createdSc.ShowBTTVEmotes || createdSc.ShowFFZEmotes || createdSc.EmoteScale != 1.5 {
+		t.Fatalf("unexpected created emote fields: %+v", createdSc)
 	}
 	ev := <-evCh
 	if ev.Topic != "chat.screen" || !strings.Contains(ev.Data, `"action":"upsert"`) || !strings.Contains(ev.Data, `"scene-ticker"`) {
@@ -95,6 +103,21 @@ func TestChatScreensDefaultSeedCRUDValidationAndOverlay(t *testing.T) {
 		t.Fatalf("expected chat.screen then settings, got %s, %s", ev1.Topic, ev2.Topic)
 	}
 
+	// Omitting emote fields on PUT preserves existing custom emote settings.
+	updKeepEmotes := `{"name":"Тикер 2","theme":"neon","fontSize":30,"lineHeight":1.2,"maxMessages":10,"fadeSeconds":15,"highlightRoles":false,"showBadges":false,"showTimestamps":true,"showChannelEvents":false,"hideBots":false}`
+	uw := req(http.MethodPut, "/chat/screens/scene-ticker", updKeepEmotes)
+	if uw.Code != http.StatusOK {
+		t.Fatalf("PUT preserve emotes status=%d body=%s", uw.Code, uw.Body.String())
+	}
+	var updatedSc Screen
+	if err := json.Unmarshal(uw.Body.Bytes(), &updatedSc); err != nil {
+		t.Fatal(err)
+	}
+	if updatedSc.Show7TVEmotes || updatedSc.ShowFFZEmotes || updatedSc.EmoteScale != 1.5 {
+		t.Fatalf("PUT without emote fields overwrote existing values: %+v", updatedSc)
+	}
+	<-evCh // drain upsert event from update
+
 	// Deleting custom theme resets screens using it back to classic.
 	if err := svc.Screens().ResetTheme(ctx, "neon"); err != nil {
 		t.Fatal(err)
@@ -120,6 +143,8 @@ func TestChatScreensDefaultSeedCRUDValidationAndOverlay(t *testing.T) {
 		{http.MethodPost, "/chat/screens", `{"name":"Bad","lineHeight":3.0}`, http.StatusBadRequest},
 		{http.MethodPost, "/chat/screens", `{"name":"Bad","maxMessages":101}`, http.StatusBadRequest},
 		{http.MethodPost, "/chat/screens", `{"name":"Bad","fadeSeconds":-1}`, http.StatusBadRequest},
+		{http.MethodPost, "/chat/screens", `{"name":"Bad","emoteScale":0.4}`, http.StatusBadRequest},
+		{http.MethodPost, "/chat/screens", `{"name":"Bad","emoteScale":3.1}`, http.StatusBadRequest},
 		{http.MethodPost, "/chat/screens", `{"id":"BAD ID","name":"Bad"}`, http.StatusBadRequest},
 		{http.MethodPost, "/chat/screens", `{"name":"Bad","extra":true}`, http.StatusBadRequest},
 		{http.MethodPut, "/chat/screens/scene-ticker", `{"name":"Partial"}`, http.StatusBadRequest},

@@ -51,6 +51,11 @@ type Screen struct {
 	ShowTimestamps    bool    `json:"showTimestamps"`
 	ShowChannelEvents bool    `json:"showChannelEvents"`
 	HideBots          bool    `json:"hideBots"`
+	ShowTwitchEmotes  bool    `json:"showTwitchEmotes"`
+	Show7TVEmotes     bool    `json:"show7tvEmotes"`
+	ShowBTTVEmotes    bool    `json:"showBttvEmotes"`
+	ShowFFZEmotes     bool    `json:"showFfzEmotes"`
+	EmoteScale        float64 `json:"emoteScale"`
 	CreatedAt         string  `json:"createdAt"`
 	UpdatedAt         string  `json:"updatedAt"`
 }
@@ -68,6 +73,11 @@ type ScreenInput struct {
 	ShowTimestamps    bool
 	ShowChannelEvents bool
 	HideBots          bool
+	ShowTwitchEmotes  bool
+	Show7TVEmotes     bool
+	ShowBTTVEmotes    bool
+	ShowFFZEmotes     bool
+	EmoteScale        float64
 }
 
 type ScreenEvent struct {
@@ -105,8 +115,9 @@ func (s *ScreenStore) ensureDefaultLocked(ctx context.Context) error {
 		INSERT OR IGNORE INTO chat_screens
 			(id, name, theme, font_size, line_height, max_messages, fade_seconds,
 			 highlight_roles, show_badges, show_timestamps, show_channel_events, hide_bots,
+			 show_twitch_emotes, show_7tv_emotes, show_bttv_emotes, show_ffz_emotes, emote_scale,
 			 created_at, updated_at)
-		VALUES (?, ?, ?, ?, 1.4, 20, 0, 1, 1, 0, 1, 1, ?, ?)
+		VALUES (?, ?, ?, ?, 1.4, 20, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1.0, ?, ?)
 	`, DefaultScreenID, defaultScreenName, defaultTheme, fontSize, now, now)
 	return err
 }
@@ -122,11 +133,13 @@ func scanScreen(scanner interface{ Scan(...any) error }) (Screen, error) {
 	var (
 		sc                                                               Screen
 		highlightRoles, showBadges, showTimestamps, showEvents, hideBots int
+		showTwitch, show7TV, showBTTV, showFFZ                           int
 	)
 	if err := scanner.Scan(
 		&sc.ID, &sc.Name, &sc.Theme, &sc.FontSize, &sc.LineHeight,
 		&sc.MaxMessages, &sc.FadeSeconds,
 		&highlightRoles, &showBadges, &showTimestamps, &showEvents, &hideBots,
+		&showTwitch, &show7TV, &showBTTV, &showFFZ, &sc.EmoteScale,
 		&sc.CreatedAt, &sc.UpdatedAt,
 	); err != nil {
 		return Screen{}, err
@@ -136,10 +149,14 @@ func scanScreen(scanner interface{ Scan(...any) error }) (Screen, error) {
 	sc.ShowTimestamps = showTimestamps != 0
 	sc.ShowChannelEvents = showEvents != 0
 	sc.HideBots = hideBots != 0
+	sc.ShowTwitchEmotes = showTwitch != 0
+	sc.Show7TVEmotes = show7TV != 0
+	sc.ShowBTTVEmotes = showBTTV != 0
+	sc.ShowFFZEmotes = showFFZ != 0
 	return sc, nil
 }
 
-const selectScreenCols = `id, name, theme, font_size, line_height, max_messages, fade_seconds, highlight_roles, show_badges, show_timestamps, show_channel_events, hide_bots, created_at, updated_at`
+const selectScreenCols = `id, name, theme, font_size, line_height, max_messages, fade_seconds, highlight_roles, show_badges, show_timestamps, show_channel_events, hide_bots, show_twitch_emotes, show_7tv_emotes, show_bttv_emotes, show_ffz_emotes, emote_scale, created_at, updated_at`
 
 func (s *ScreenStore) validateInput(in ScreenInput, requireID bool) (ScreenInput, error) {
 	if requireID || in.ID != "" {
@@ -169,6 +186,9 @@ func (s *ScreenStore) validateInput(in ScreenInput, requireID bool) (ScreenInput
 	}
 	if in.FadeSeconds < 0 || in.FadeSeconds > 3600 {
 		return ScreenInput{}, fmt.Errorf("%w: fadeSeconds must be 0..3600", ErrInvalidScreen)
+	}
+	if math.IsNaN(in.EmoteScale) || math.IsInf(in.EmoteScale, 0) || in.EmoteScale < 0.5 || in.EmoteScale > 3.0 {
+		return ScreenInput{}, fmt.Errorf("%w: emoteScale must be 0.5..3.0", ErrInvalidScreen)
 	}
 	in.Name = name
 	in.Theme = theme
@@ -263,11 +283,14 @@ func (s *ScreenStore) Create(ctx context.Context, in ScreenInput) (Screen, error
 		INSERT INTO chat_screens
 			(id, name, theme, font_size, line_height, max_messages, fade_seconds,
 			 highlight_roles, show_badges, show_timestamps, show_channel_events, hide_bots,
+			 show_twitch_emotes, show_7tv_emotes, show_bttv_emotes, show_ffz_emotes, emote_scale,
 			 created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, in.ID, in.Name, in.Theme, in.FontSize, in.LineHeight, in.MaxMessages, in.FadeSeconds,
 		boolToInt(in.HighlightRoles), boolToInt(in.ShowBadges), boolToInt(in.ShowTimestamps),
-		boolToInt(in.ShowChannelEvents), boolToInt(in.HideBots), now, now); err != nil {
+		boolToInt(in.ShowChannelEvents), boolToInt(in.HideBots),
+		boolToInt(in.ShowTwitchEmotes), boolToInt(in.Show7TVEmotes), boolToInt(in.ShowBTTVEmotes),
+		boolToInt(in.ShowFFZEmotes), in.EmoteScale, now, now); err != nil {
 		return Screen{}, err
 	}
 	sc := Screen{
@@ -283,6 +306,11 @@ func (s *ScreenStore) Create(ctx context.Context, in ScreenInput) (Screen, error
 		ShowTimestamps:    in.ShowTimestamps,
 		ShowChannelEvents: in.ShowChannelEvents,
 		HideBots:          in.HideBots,
+		ShowTwitchEmotes:  in.ShowTwitchEmotes,
+		Show7TVEmotes:     in.Show7TVEmotes,
+		ShowBTTVEmotes:    in.ShowBTTVEmotes,
+		ShowFFZEmotes:     in.ShowFFZEmotes,
+		EmoteScale:        in.EmoteScale,
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -321,11 +349,14 @@ func (s *ScreenStore) Update(ctx context.Context, id string, in ScreenInput) (Sc
 		UPDATE chat_screens SET
 			name = ?, theme = ?, font_size = ?, line_height = ?, max_messages = ?, fade_seconds = ?,
 			highlight_roles = ?, show_badges = ?, show_timestamps = ?, show_channel_events = ?, hide_bots = ?,
+			show_twitch_emotes = ?, show_7tv_emotes = ?, show_bttv_emotes = ?, show_ffz_emotes = ?, emote_scale = ?,
 			updated_at = ?
 		WHERE id = ?
 	`, in.Name, in.Theme, in.FontSize, in.LineHeight, in.MaxMessages, in.FadeSeconds,
 		boolToInt(in.HighlightRoles), boolToInt(in.ShowBadges), boolToInt(in.ShowTimestamps),
-		boolToInt(in.ShowChannelEvents), boolToInt(in.HideBots), now, id); err != nil {
+		boolToInt(in.ShowChannelEvents), boolToInt(in.HideBots),
+		boolToInt(in.ShowTwitchEmotes), boolToInt(in.Show7TVEmotes), boolToInt(in.ShowBTTVEmotes),
+		boolToInt(in.ShowFFZEmotes), in.EmoteScale, now, id); err != nil {
 		_ = tx.Rollback()
 		return Screen{}, err
 	}
@@ -353,6 +384,11 @@ func (s *ScreenStore) Update(ctx context.Context, id string, in ScreenInput) (Sc
 		ShowTimestamps:    in.ShowTimestamps,
 		ShowChannelEvents: in.ShowChannelEvents,
 		HideBots:          in.HideBots,
+		ShowTwitchEmotes:  in.ShowTwitchEmotes,
+		Show7TVEmotes:     in.Show7TVEmotes,
+		ShowBTTVEmotes:    in.ShowBTTVEmotes,
+		ShowFFZEmotes:     in.ShowFFZEmotes,
+		EmoteScale:        in.EmoteScale,
 		CreatedAt:         cur.CreatedAt,
 		UpdatedAt:         now,
 	}
@@ -440,6 +476,11 @@ type screenRequest struct {
 	ShowTimestamps    *bool    `json:"showTimestamps"`
 	ShowChannelEvents *bool    `json:"showChannelEvents"`
 	HideBots          *bool    `json:"hideBots"`
+	ShowTwitchEmotes  *bool    `json:"showTwitchEmotes"`
+	Show7TVEmotes     *bool    `json:"show7tvEmotes"`
+	ShowBTTVEmotes    *bool    `json:"showBttvEmotes"`
+	ShowFFZEmotes     *bool    `json:"showFfzEmotes"`
+	EmoteScale        *float64 `json:"emoteScale"`
 }
 
 func decodeScreenRequest(w http.ResponseWriter, r *http.Request) (screenRequest, error) {
@@ -473,6 +514,11 @@ func buildCreateInput(req screenRequest) (ScreenInput, error) {
 		ShowTimestamps:    false,
 		ShowChannelEvents: true,
 		HideBots:          true,
+		ShowTwitchEmotes:  true,
+		Show7TVEmotes:     true,
+		ShowBTTVEmotes:    true,
+		ShowFFZEmotes:     true,
+		EmoteScale:        1.0,
 	}
 	if req.ID != nil {
 		in.ID = *req.ID
@@ -507,16 +553,31 @@ func buildCreateInput(req screenRequest) (ScreenInput, error) {
 	if req.HideBots != nil {
 		in.HideBots = *req.HideBots
 	}
+	if req.ShowTwitchEmotes != nil {
+		in.ShowTwitchEmotes = *req.ShowTwitchEmotes
+	}
+	if req.Show7TVEmotes != nil {
+		in.Show7TVEmotes = *req.Show7TVEmotes
+	}
+	if req.ShowBTTVEmotes != nil {
+		in.ShowBTTVEmotes = *req.ShowBTTVEmotes
+	}
+	if req.ShowFFZEmotes != nil {
+		in.ShowFFZEmotes = *req.ShowFFZEmotes
+	}
+	if req.EmoteScale != nil {
+		in.EmoteScale = *req.EmoteScale
+	}
 	return in, nil
 }
 
-func buildUpdateInput(req screenRequest) (ScreenInput, error) {
+func buildUpdateInput(req screenRequest, existing Screen) (ScreenInput, error) {
 	if req.Name == nil || req.Theme == nil || req.FontSize == nil || req.LineHeight == nil ||
 		req.MaxMessages == nil || req.FadeSeconds == nil || req.HighlightRoles == nil ||
 		req.ShowBadges == nil || req.ShowTimestamps == nil || req.ShowChannelEvents == nil || req.HideBots == nil {
 		return ScreenInput{}, fmt.Errorf("%w: missing required screen fields", ErrInvalidScreen)
 	}
-	return ScreenInput{
+	in := ScreenInput{
 		Name:              *req.Name,
 		Theme:             *req.Theme,
 		FontSize:          *req.FontSize,
@@ -528,7 +589,28 @@ func buildUpdateInput(req screenRequest) (ScreenInput, error) {
 		ShowTimestamps:    *req.ShowTimestamps,
 		ShowChannelEvents: *req.ShowChannelEvents,
 		HideBots:          *req.HideBots,
-	}, nil
+		ShowTwitchEmotes:  existing.ShowTwitchEmotes,
+		Show7TVEmotes:     existing.Show7TVEmotes,
+		ShowBTTVEmotes:    existing.ShowBTTVEmotes,
+		ShowFFZEmotes:     existing.ShowFFZEmotes,
+		EmoteScale:        existing.EmoteScale,
+	}
+	if req.ShowTwitchEmotes != nil {
+		in.ShowTwitchEmotes = *req.ShowTwitchEmotes
+	}
+	if req.Show7TVEmotes != nil {
+		in.Show7TVEmotes = *req.Show7TVEmotes
+	}
+	if req.ShowBTTVEmotes != nil {
+		in.ShowBTTVEmotes = *req.ShowBTTVEmotes
+	}
+	if req.ShowFFZEmotes != nil {
+		in.ShowFFZEmotes = *req.ShowFFZEmotes
+	}
+	if req.EmoteScale != nil {
+		in.EmoteScale = *req.EmoteScale
+	}
+	return in, nil
 }
 
 func writeScreenError(w http.ResponseWriter, err error) {
@@ -590,21 +672,27 @@ func registerScreenRoutes(mux *http.ServeMux, store *ScreenStore, overlayHTML []
 	})
 
 	mux.HandleFunc("PUT /chat/screens/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
 		req, err := decodeScreenRequest(w, r)
 		if err != nil {
 			http.Error(w, "Invalid chat screen", http.StatusBadRequest)
 			return
 		}
-		if req.ID != nil && *req.ID != r.PathValue("id") {
+		if req.ID != nil && *req.ID != id {
 			http.Error(w, "Screen id mismatch", http.StatusBadRequest)
 			return
 		}
-		in, err := buildUpdateInput(req)
+		existing, err := store.Get(r.Context(), id)
 		if err != nil {
 			writeScreenError(w, err)
 			return
 		}
-		sc, err := store.Update(r.Context(), r.PathValue("id"), in)
+		in, err := buildUpdateInput(req, existing)
+		if err != nil {
+			writeScreenError(w, err)
+			return
+		}
+		sc, err := store.Update(r.Context(), id, in)
 		if err != nil {
 			writeScreenError(w, err)
 			return

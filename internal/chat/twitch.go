@@ -293,11 +293,12 @@ func mapTwitchChatMessage(raw json.RawMessage, metaTimestamp string) (Message, e
 		n := utf8.RuneCountInString(frag.Text)
 		if frag.Type == "emote" && frag.Emote != nil && safeEmoteID.MatchString(frag.Emote.ID) {
 			emotes = append(emotes, Emote{
-				ID:    frag.Emote.ID,
-				Name:  frag.Text,
-				URL:   "https://static-cdn.jtvnw.net/emoticons/v2/" + frag.Emote.ID + "/default/dark/2.0",
-				Start: cursor,
-				End:   cursor + n,
+				ID:       frag.Emote.ID,
+				Name:     frag.Text,
+				Provider: "twitch",
+				URL:      "https://static-cdn.jtvnw.net/emoticons/v2/" + frag.Emote.ID + "/default/dark/2.0",
+				Start:    cursor,
+				End:      cursor + n,
 			})
 		}
 		cursor += n

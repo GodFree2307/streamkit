@@ -17,8 +17,17 @@
   const showTimestamps = document.querySelector('#screen-show-timestamps')
   const showEvents = document.querySelector('#screen-show-events')
   const hideBots = document.querySelector('#screen-hide-bots')
+  const emoteScale = document.querySelector('#screen-emote-scale')
+  const emoteTwitch = document.querySelector('#screen-emote-twitch')
+  const emote7tv = document.querySelector('#screen-emote-7tv')
+  const emoteBttv = document.querySelector('#screen-emote-bttv')
+  const emoteFfz = document.querySelector('#screen-emote-ffz')
   const screenSave = document.querySelector('#screen-save')
   const settingsStatus = document.querySelector('#settings-status')
+
+  const emotesSummary = document.querySelector('#emotes-summary')
+  const emotesRefresh = document.querySelector('#emotes-refresh')
+  const emotesStatus = document.querySelector('#emotes-status')
 
   const themesList = document.querySelector('#themes-list')
   const themeZipForm = document.querySelector('#theme-zip-form')
@@ -171,6 +180,11 @@
     showTimestamps.checked = Boolean(sc.showTimestamps)
     showEvents.checked = Boolean(sc.showChannelEvents)
     hideBots.checked = Boolean(sc.hideBots)
+    emoteScale.value = typeof sc.emoteScale === 'number' && Number.isFinite(sc.emoteScale) ? sc.emoteScale : 1
+    emoteTwitch.checked = sc.showTwitchEmotes !== false
+    emote7tv.checked = sc.show7tvEmotes !== false
+    emoteBttv.checked = sc.showBttvEmotes !== false
+    emoteFfz.checked = sc.showFfzEmotes !== false
     screenDelete.disabled = sc.id === 'default'
 
     const targetPath = `/overlay/chat/${encodeURIComponent(sc.id)}`
@@ -219,6 +233,46 @@
     }
   }
 
+  function renderEmoteSummary(cat) {
+    if (!cat || typeof cat !== 'object' || !cat.providers) {
+      emotesSummary.textContent = 'Статус каталога недоступен.'
+      return
+    }
+    const labels = [['7tv', '7TV'], ['bttv', 'BTTV'], ['ffz', 'FFZ']]
+    const parts = labels.map(([key, label]) => {
+      const st = cat.providers[key]
+      if (!st) return `${label}: 0`
+      return st.error ? `${label}: ${st.count} (ошибка: ${st.error})` : `${label}: ${st.count}`
+    })
+    const total = Array.isArray(cat.emotes) ? cat.emotes.length : 0
+    emotesSummary.textContent = `Всего в кэше: ${total} · ${parts.join(' · ')}`
+  }
+
+  async function loadEmoteCatalog() {
+    try {
+      const response = await fetch('/emotes/catalog', { cache: 'no-store' })
+      if (!response.ok) throw new Error(response.status)
+      renderEmoteSummary(await response.json())
+    } catch {
+      emotesSummary.textContent = 'Не удалось загрузить каталог эмоутов.'
+    }
+  }
+
+  emotesRefresh.addEventListener('click', async () => {
+    emotesRefresh.disabled = true
+    emotesStatus.textContent = 'Обновляем каталог…'
+    try {
+      const response = await fetch('/emotes/refresh', { method: 'POST' })
+      if (!response.ok) throw new Error(response.status)
+      renderEmoteSummary(await response.json())
+      emotesStatus.textContent = 'Каталог эмоутов обновлён.'
+    } catch {
+      emotesStatus.textContent = 'Не удалось обновить каталог эмоутов.'
+    } finally {
+      emotesRefresh.disabled = false
+    }
+  })
+
   screenSelect.addEventListener('change', () => {
     resetDeleteConfirm()
     activeId = screenSelect.value
@@ -246,7 +300,12 @@
           showBadges: true,
           showTimestamps: false,
           showChannelEvents: true,
-          hideBots: true
+          hideBots: true,
+          showTwitchEmotes: true,
+          show7tvEmotes: true,
+          showBttvEmotes: true,
+          showFfzEmotes: true,
+          emoteScale: 1
         })
       })
       if (!response.ok) throw new Error(response.status)
@@ -306,7 +365,12 @@
           showBadges: showBadges.checked,
           showTimestamps: showTimestamps.checked,
           showChannelEvents: showEvents.checked,
-          hideBots: hideBots.checked
+          hideBots: hideBots.checked,
+          showTwitchEmotes: emoteTwitch.checked,
+          show7tvEmotes: emote7tv.checked,
+          showBttvEmotes: emoteBttv.checked,
+          showFfzEmotes: emoteFfz.checked,
+          emoteScale: Number(emoteScale.value)
         })
       })
       if (!response.ok) {
@@ -387,5 +451,5 @@
     }
   })
 
-  Promise.all([loadThemes(), loadScreens('default')])
+  Promise.all([loadThemes(), loadScreens('default'), loadEmoteCatalog()])
 })()

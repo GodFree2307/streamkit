@@ -29,11 +29,13 @@ const (
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type Emote struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Start int    `json:"start"`
-	End   int    `json:"end"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Provider string `json:"provider,omitempty"`
+	URL      string `json:"url"`
+	Animated bool   `json:"animated,omitempty"`
+	Start    int    `json:"start"`
+	End      int    `json:"end"`
 }
 
 type Reply struct {

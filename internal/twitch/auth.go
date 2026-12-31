@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,16 +21,21 @@ import (
 )
 
 const (
-	Callback  = "/twitch/callback"
-	scope     = "user:read:chat"
-	issuer    = "https://id.twitch.tv/oauth2"
-	clientKey = "twitch.client"
-	tokenKey  = "twitch.session"
+	Callback       = "/twitch/callback"
+	ScopeReadChat  = "user:read:chat"
+	ScopeWriteChat = "user:write:chat"
+	scope          = ScopeReadChat
+	issuer         = "https://id.twitch.tv/oauth2"
+	clientKey      = "twitch.client"
+	tokenKey       = "twitch.session"
 )
 
 var (
 	ErrNotConnected = errors.New("twitch not connected")
 	validID         = regexp.MustCompile(`^[a-zA-Z0-9]{10,64}$`)
+	upgradeScopes   = map[string]bool{
+		ScopeWriteChat: true,
+	}
 )
 
 // Session describes the currently connected Twitch identity without exposing credentials.
@@ -40,6 +47,10 @@ type Session struct {
 	Active   bool
 }
 
+func (s Session) HasScope(target string) bool {
+	return slices.Contains(s.Scopes, target)
+}
+
 type Auth struct {
 	mu                  sync.Mutex
 	db                  *sql.DB
@@ -47,6 +58,7 @@ type Auth struct {
 	panel               string
 	config              oauth2.Config
 	state, verifier     string
+	upgrading           bool
 	deadline, nextCheck time.Time
 	token               *oauth2.Token
 	userID              string
@@ -64,6 +76,7 @@ func Register(ctx context.Context, mux *http.ServeMux, db *sql.DB, address strin
 	}
 	mux.HandleFunc("GET /twitch/status", a.status)
 	mux.HandleFunc("POST /twitch/login", a.start)
+	mux.HandleFunc("POST /twitch/upgrade", a.upgrade)
 	mux.HandleFunc("GET "+Callback, a.callback)
 	mux.HandleFunc("POST /twitch/logout", a.logout)
 	go a.monitor(ctx)
@@ -202,12 +215,23 @@ func notify(snap Session, listeners []func(Session)) {
 	}
 }
 
+// HasScope reports whether the active session has been granted target.
+func (a *Auth) HasScope(target string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.token != nil && a.login != "" && slices.Contains(a.scopes, target)
+}
+
 func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	scopes := slices.Clone(a.scopes)
+	if scopes == nil {
+		scopes = []string{}
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"clientId": a.config.ClientID, "userId": a.userID, "login": a.login, "problem": a.problem, "session": a.token != nil})
+	json.NewEncoder(w).Encode(map[string]any{"clientId": a.config.ClientID, "userId": a.userID, "login": a.login, "problem": a.problem, "session": a.token != nil, "scopes": scopes})
 }
 
 func (a *Auth) back(w http.ResponseWriter, r *http.Request, result string) {
@@ -232,9 +256,41 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	a.config.ClientID = id
 	a.state = rand.Text()
 	a.verifier = oauth2.GenerateVerifier()
+	a.upgrading = false
 	a.deadline = time.Now().Add(10 * time.Minute)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, a.config.AuthCodeURL(a.state, oauth2.S256ChallengeOption(a.verifier), oauth2.SetAuthURLParam("force_verify", "true")), http.StatusSeeOther)
+}
+
+func (a *Auth) upgrade(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	requested := strings.TrimSpace(r.PostFormValue("scope"))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !upgradeScopes[requested] || a.config.ClientID == "" {
+		a.back(w, r, "invalid")
+		return
+	}
+	seen := map[string]bool{ScopeReadChat: true, requested: true}
+	for _, s := range a.scopes {
+		if s != "" {
+			seen[s] = true
+		}
+	}
+	merged := make([]string, 0, len(seen))
+	for s := range seen {
+		merged = append(merged, s)
+	}
+	sort.Strings(merged)
+
+	cfg := a.config
+	cfg.Scopes = merged
+	a.state = rand.Text()
+	a.verifier = oauth2.GenerateVerifier()
+	a.upgrading = a.token != nil
+	a.deadline = time.Now().Add(10 * time.Minute)
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, cfg.AuthCodeURL(a.state, oauth2.S256ChallengeOption(a.verifier), oauth2.SetAuthURLParam("force_verify", "true")), http.StatusSeeOther)
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
@@ -248,10 +304,12 @@ func (a *Auth) handleCallback(r *http.Request) (string, Session, []func(Session)
 	defer a.mu.Unlock()
 	q := r.URL.Query()
 	if r.Method != http.MethodGet || a.state == "" || q.Get("state") != a.state || time.Now().After(a.deadline) {
+		a.upgrading = false
 		return "expired", Session{}, nil
 	}
 	verifier := a.verifier
-	a.state, a.verifier = "", ""
+	upgrading := a.upgrading && a.token != nil
+	a.state, a.verifier, a.upgrading = "", "", false
 	if q.Get("error") != "" || q.Get("code") == "" {
 		return "denied", Session{}, nil
 	}
@@ -260,8 +318,18 @@ func (a *Auth) handleCallback(r *http.Request) (string, Session, []func(Session)
 	if err != nil || token.RefreshToken == "" {
 		return "exchange", Session{}, nil
 	}
+	prevToken, prevUserID, prevLogin, prevScopes, prevProblem, prevNextCheck := a.token, a.userID, a.login, slices.Clone(a.scopes), a.problem, a.nextCheck
 	a.token = token
 	a.check(ctx)
+	if upgrading && a.token == nil {
+		a.token = prevToken
+		a.userID = prevUserID
+		a.login = prevLogin
+		a.scopes = prevScopes
+		a.problem = prevProblem
+		a.nextCheck = prevNextCheck
+		return "exchange", Session{}, nil
+	}
 	if a.token != nil && a.save(ctx) != nil {
 		a.problem = "storage"
 	}

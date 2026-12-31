@@ -135,6 +135,14 @@
     display: none;
   }
 
+  .emote {
+    height: calc(1.4em * var(--emote-scale, 1));
+    width: auto;
+    vertical-align: middle;
+    display: inline-block;
+    object-fit: contain;
+  }
+
   #custom-theme-frame {
     position: fixed;
     inset: 0;
@@ -151,6 +159,13 @@
   const hexColor = /^#[0-9a-fA-F]{6}$/
   const validKinds = new Set(['chat', 'action', 'system'])
   const builtinThemes = new Set(['classic', 'compact', 'bubbles', 'ticker'])
+  const allowedEmoteHosts = new Set([
+    'static-cdn.jtvnw.net',
+    'cdn.7tv.app',
+    'cdn.betterttv.net',
+    'cdn.frankerfacez.com'
+  ])
+  const thirdPartyOrder = ['7tv', 'bttv', 'ffz']
   const badgeLabels = {
     broadcaster: 'Стример',
     moderator: 'MOD',
@@ -173,13 +188,19 @@
     showBadges: true,
     showTimestamps: false,
     showChannelEvents: true,
-    hideBots: true
+    hideBots: true,
+    showTwitchEmotes: true,
+    show7tvEmotes: true,
+    showBttvEmotes: true,
+    showFfzEmotes: true,
+    emoteScale: 1
   }
 
   let revision = 0
   let customFrame = null
   let customThemeKey = ''
   let customThemeReady = false
+  let emoteIndex = new Map()
   const fadeTimers = new Map()
 
   function clearElementTimer(el) {
@@ -271,6 +292,155 @@
     }
   }
 
+  function isAllowedEmoteURL(raw) {
+    if (typeof raw !== 'string' || !raw) return false
+    try {
+      const u = new URL(raw)
+      return u.protocol === 'https:' && !u.username && !u.password && !u.port && allowedEmoteHosts.has(u.hostname.toLowerCase())
+    } catch {
+      return false
+    }
+  }
+
+  function isProviderEnabled(provider) {
+    if (provider === 'twitch') return screen.showTwitchEmotes !== false
+    if (provider === '7tv') return screen.show7tvEmotes !== false
+    if (provider === 'bttv') return screen.showBttvEmotes !== false
+    if (provider === 'ffz') return screen.showFfzEmotes !== false
+    return false
+  }
+
+  function indexEmoteCatalog(cat) {
+    const next = new Map()
+    const list = cat && Array.isArray(cat.emotes) ? cat.emotes : []
+    for (const em of list) {
+      if (!em || typeof em.code !== 'string' || !em.code || typeof em.provider !== 'string') continue
+      if (!isAllowedEmoteURL(em.url)) continue
+      let byProvider = next.get(em.code)
+      if (!byProvider) {
+        byProvider = new Map()
+        next.set(em.code, byProvider)
+      }
+      byProvider.set(em.provider, em)
+    }
+    emoteIndex = next
+  }
+
+  function lookupThirdPartyEmote(token) {
+    const byProvider = emoteIndex.get(token)
+    if (!byProvider) return null
+    for (const provider of thirdPartyOrder) {
+      if (!isProviderEnabled(provider)) continue
+      const match = byProvider.get(provider)
+      if (match) return match
+    }
+    return null
+  }
+
+  async function loadEmoteCatalog() {
+    try {
+      const response = await fetch('/emotes/catalog', { cache: 'no-store' })
+      if (!response.ok) throw new Error(response.status)
+      indexEmoteCatalog(await response.json())
+    } catch (error) {
+      console.error('Не удалось загрузить каталог эмоутов', error)
+    }
+  }
+
+  function buildResolvedEmotes(text, nativeEmotes) {
+    const chars = Array.from(text)
+    const spans = []
+    if (screen.showTwitchEmotes !== false && Array.isArray(nativeEmotes)) {
+      for (const em of nativeEmotes) {
+        if (!em || !Number.isInteger(em.start) || !Number.isInteger(em.end)) continue
+        if (em.start < 0 || em.end <= em.start || em.end > chars.length) continue
+        if (!isAllowedEmoteURL(em.url)) continue
+        spans.push({
+          id: em.id,
+          name: typeof em.name === 'string' && em.name ? em.name : chars.slice(em.start, em.end).join(''),
+          provider: em.provider || 'twitch',
+          url: em.url,
+          animated: Boolean(em.animated),
+          start: em.start,
+          end: em.end
+        })
+      }
+    }
+    spans.sort((a, b) => a.start - b.start)
+    const accepted = []
+    let cursor = 0
+    for (const sp of spans) {
+      if (sp.start < cursor) continue
+      accepted.push(sp)
+      cursor = sp.end
+    }
+
+    // Fill gaps with matching third-party emotes (7TV -> BTTV -> FFZ).
+    const all = []
+    let pos = 0
+    const scanGap = (from, to) => {
+      let i = from
+      while (i < to) {
+        while (i < to && /\s/.test(chars[i])) i++
+        const start = i
+        while (i < to && !/\s/.test(chars[i])) i++
+        if (i > start) {
+          const token = chars.slice(start, i).join('')
+          const match = lookupThirdPartyEmote(token)
+          if (match) {
+            all.push({
+              id: match.id,
+              name: token,
+              provider: match.provider,
+              url: match.url,
+              animated: Boolean(match.animated),
+              start,
+              end: i
+            })
+          }
+        }
+      }
+    }
+    for (const sp of accepted) {
+      if (sp.start > pos) scanGap(pos, sp.start)
+      all.push(sp)
+      pos = sp.end
+    }
+    if (pos < chars.length) scanGap(pos, chars.length)
+    return all
+  }
+
+  function renderMessageContent(container, text, nativeEmotes, tickerMode) {
+    const chars = Array.from(text)
+    const spans = buildResolvedEmotes(text, nativeEmotes)
+    let cursor = 0
+    const appendPlain = slice => {
+      if (!slice) return
+      container.append(document.createTextNode(tickerMode ? slice.replace(/\s+/g, ' ') : slice))
+    }
+    for (const sp of spans) {
+      if (sp.start > cursor) {
+        appendPlain(chars.slice(cursor, sp.start).join(''))
+      }
+      const code = sp.name || chars.slice(sp.start, sp.end).join('')
+      const img = document.createElement('img')
+      img.className = 'emote'
+      img.loading = 'lazy'
+      img.decoding = 'async'
+      img.alt = code
+      img.title = code
+      img.src = sp.url
+      img.addEventListener('error', () => {
+        img.replaceWith(document.createTextNode(code))
+      }, { once: true })
+      container.append(img)
+      cursor = sp.end
+    }
+    if (cursor < chars.length) {
+      appendPlain(chars.slice(cursor).join(''))
+    }
+  }
+
   function applyScreen(data) {
     if (!data || typeof data !== 'object') return
     const next = { ...screen, ...data }
@@ -286,10 +456,14 @@
     if (!Number.isInteger(next.fadeSeconds) || next.fadeSeconds < 0 || next.fadeSeconds > 3600) {
       next.fadeSeconds = screen.fadeSeconds
     }
+    if (typeof next.emoteScale !== 'number' || !Number.isFinite(next.emoteScale) || next.emoteScale < 0.5 || next.emoteScale > 3.0) {
+      next.emoteScale = screen.emoteScale
+    }
     const prevFade = screen.fadeSeconds
     screen = next
     document.body.style.fontSize = `${screen.fontSize}px`
     document.body.style.lineHeight = String(screen.lineHeight)
+    document.body.style.setProperty('--emote-scale', String(screen.emoteScale))
     pruneMessages()
     if (prevFade !== screen.fadeSeconds) {
       for (const el of Array.from(chat.children)) {
@@ -351,6 +525,7 @@
 
   applyScreen(screen)
   loadScreenConfig()
+  loadEmoteCatalog()
 
   events.onopen = () => {
     loadScreenConfig()
@@ -376,6 +551,10 @@
     } catch (error) {
       console.error('Не удалось обновить экран чата', error)
     }
+  })
+
+  events.addEventListener('emotes.updated', () => {
+    loadEmoteCatalog()
   })
 
   events.addEventListener('chat.delete', event => {
@@ -439,7 +618,10 @@
     if (!screen.showChannelEvents && kind === 'system') return
 
     if (customFrame && !builtinThemes.has(screen.theme)) {
-      postToCustomTheme('osd.theme.message', msg)
+      postToCustomTheme('osd.theme.message', {
+        ...msg,
+        emotes: buildResolvedEmotes(msg.text, msg.emotes)
+      })
       notifyParentChanged()
       return
     }
@@ -496,7 +678,7 @@
 
     const text = document.createElement('span')
     text.className = 'text'
-    text.textContent = screen.theme === 'ticker' ? msg.text.replace(/\s+/g, ' ') : msg.text
+    renderMessageContent(text, msg.text, msg.emotes, screen.theme === 'ticker')
 
     line.append(author, text)
     chat.append(line)
