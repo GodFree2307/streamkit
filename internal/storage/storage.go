@@ -327,6 +327,72 @@ var baseMigrations = []Migration{
 			updated_at      TEXT NOT NULL
 		);`,
 	},
+	{
+		Version: 13,
+		SQL: `CREATE TABLE IF NOT EXISTS counters (
+			id                TEXT PRIMARY KEY,
+			name              TEXT NOT NULL,
+			kind              TEXT NOT NULL DEFAULT 'number',
+			command           TEXT NOT NULL DEFAULT '',
+			command_role      TEXT NOT NULL DEFAULT 'moderator',
+			prefix            TEXT NOT NULL DEFAULT '',
+			suffix            TEXT NOT NULL DEFAULT '',
+			initial_value     REAL NOT NULL DEFAULT 0,
+			current_value     REAL NOT NULL DEFAULT 0,
+			step              REAL NOT NULL DEFAULT 1,
+			min_value         REAL,
+			max_value         REAL,
+			timer_state       TEXT NOT NULL DEFAULT 'paused',
+			timer_started_at  TEXT NOT NULL DEFAULT '',
+			timer_target_at   TEXT NOT NULL DEFAULT '',
+			remaining_seconds REAL NOT NULL DEFAULT 0,
+			elapsed_seconds   REAL NOT NULL DEFAULT 0,
+			only_when_live    INTEGER NOT NULL DEFAULT 0,
+			zero_fired        INTEGER NOT NULL DEFAULT 0,
+			zero_sound        TEXT NOT NULL DEFAULT 'chime',
+			zero_text         TEXT NOT NULL DEFAULT '',
+			zero_chat_message TEXT NOT NULL DEFAULT '',
+			zero_obs_scene    TEXT NOT NULL DEFAULT '',
+			theme             TEXT NOT NULL DEFAULT 'badge',
+			accent_color      TEXT NOT NULL DEFAULT '#abf2d0',
+			text_color        TEXT NOT NULL DEFAULT '#f2eff8',
+			bg_color          TEXT NOT NULL DEFAULT '#14131a',
+			created_at        TEXT NOT NULL,
+			updated_at        TEXT NOT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS counter_bindings (
+			id           TEXT PRIMARY KEY,
+			counter_id   TEXT NOT NULL,
+			event_type   TEXT NOT NULL,
+			mode         TEXT NOT NULL DEFAULT 'per_event',
+			delta        REAL NOT NULL DEFAULT 1,
+			unit_size    REAL NOT NULL DEFAULT 1,
+			remainder    REAL NOT NULL DEFAULT 0,
+			min_amount   REAL,
+			max_amount   REAL,
+			keyword      TEXT NOT NULL DEFAULT '',
+			reward_match TEXT NOT NULL DEFAULT '',
+			enabled      INTEGER NOT NULL DEFAULT 1,
+			created_at   TEXT NOT NULL,
+			updated_at   TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_counter_bindings_counter ON counter_bindings (counter_id);
+
+		CREATE TABLE IF NOT EXISTS counter_log (
+			id         INTEGER PRIMARY KEY AUTOINCREMENT,
+			counter_id TEXT NOT NULL,
+			action     TEXT NOT NULL,
+			delta      REAL NOT NULL DEFAULT 0,
+			old_value  REAL NOT NULL DEFAULT 0,
+			new_value  REAL NOT NULL DEFAULT 0,
+			actor      TEXT NOT NULL DEFAULT '',
+			source     TEXT NOT NULL DEFAULT '',
+			note       TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_counter_log_counter_created ON counter_log (counter_id, id DESC);`,
+	},
 }
 
 func Open(path string) (*sql.DB, error) {

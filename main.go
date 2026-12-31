@@ -21,6 +21,7 @@ import (
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/alerts"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/bot"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/chat"
+	"github.com/kawaii-shakal/open-stream-dashboard/internal/counters"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donatestats"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/donations"
 	"github.com/kawaii-shakal/open-stream-dashboard/internal/emotes"
@@ -84,6 +85,10 @@ func goalThemesDirForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "themes", "goal")
 }
 
+func counterThemesDirForDB(db *sql.DB) string {
+	return filepath.Join(dbDataDir(db), "themes", "counters")
+}
+
 func emotesCachePathForDB(db *sql.DB) string {
 	return filepath.Join(dbDataDir(db), "cache", "emotes.json")
 }
@@ -110,6 +115,14 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 		panic(err)
 	}
 	donateStatsHTML, err := fs.ReadFile(files, "donate-stats.html")
+	if err != nil {
+		panic(err)
+	}
+	counterHTML, err := fs.ReadFile(files, "counter.html")
+	if err != nil {
+		panic(err)
+	}
+	dockCountersHTML, err := fs.ReadFile(files, "dock-counters.html")
 	if err != nil {
 		panic(err)
 	}
@@ -202,7 +215,21 @@ func newHandler(ctx context.Context, db *sql.DB, pingInterval time.Duration) htt
 	donatestats.Register(ctx, mux, db, bus, botSvc, donatestats.Options{
 		OverlayHTML: donateStatsHTML,
 	})
-	obs.Register(ctx, mux, db, bus, obs.Options{})
+	obsSvc := obs.Register(ctx, mux, db, bus, obs.Options{})
+	counterThemeStore := themes.NewStoreWithBuiltIns(counterThemesDirForDB(db), counters.BuiltInThemes())
+	countersSvc := counters.Register(ctx, mux, db, bus, counters.Options{
+		DataDir:          dbDataDir(db),
+		OverlayHTML:      counterHTML,
+		DockHTML:         dockCountersHTML,
+		ThemeExists:      counterThemeStore.Exists,
+		Chat:             botSvc,
+		OBS:              obsSvc,
+		Stream:           botSvc,
+		BroadcasterLogin: botSvc.BroadcasterLogin,
+	})
+	themes.RegisterNamespace(mux, "/counters/themes", "/themes/counters", counterThemeStore, func(ctx context.Context, slug string) {
+		_ = countersSvc.ResetTheme(ctx, slug)
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 		callback := r.Host == "localhost:8787" && r.URL.Path == twitch.Callback && r.Method == http.MethodGet

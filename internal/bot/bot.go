@@ -344,6 +344,34 @@ func (s *Service) SendMessage(text string) bool {
 	return s.enqueue(text, "")
 }
 
+// StreamStatus returns cached live state and start time for the connected Twitch channel.
+func (s *Service) StreamStatus(ctx context.Context) (bool, time.Time) {
+	if s == nil || s.auth == nil || s.helix == nil {
+		return false, time.Time{}
+	}
+	sess := s.auth.Session()
+	if !sess.Active || sess.UserID == "" {
+		return false, time.Time{}
+	}
+	info, err := s.helix.StreamInfo(ctx, sess.UserID)
+	if err != nil {
+		return false, time.Time{}
+	}
+	return info.Live, info.StartedAt
+}
+
+// BroadcasterLogin returns the connected Twitch broadcaster login in lowercase, or "".
+func (s *Service) BroadcasterLogin() string {
+	if s == nil || s.auth == nil {
+		return ""
+	}
+	sess := s.auth.Session()
+	if !sess.Active {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(sess.Login))
+}
+
 func (s *Service) sendLoop(ctx context.Context) {
 	var lastSent time.Time
 	for {
